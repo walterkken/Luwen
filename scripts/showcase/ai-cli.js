@@ -38,7 +38,7 @@ process.stdin.on('end', () => {
     const m = C.meta;
     reply = { lang: 'en', title: m.title, titleZh: m.titleZh, authors: m.authors, affiliations: [m.affil], year: m.year, journal: m.journal, docType: 'journal',
       doi: '', abstract: m.abstract, abstractZh: m.abstractZh, keywords: m.keywords, method: m.method };
-  } else if (/整理文献库/.test(sys)) reply = { project: 0, reason: '研究阅读方法' };
+  } else if (/整理文献库/.test(sys)) reply = { project: 1, reason: '研究的是怎么读论文' };
   else if (/你是校对/.test(sys)) reply = { fixed: [] };
   else if (input.trim().startsWith('[')) reply = { zh: JSON.parse(input).map(zhOf) };
   else reply = { en: 'transient stability' };

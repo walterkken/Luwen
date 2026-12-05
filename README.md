@@ -2,40 +2,65 @@
 
 # 路文 Luwen
 
-**Read research papers with your own AI — bilingual side-by-side translation, mentor-style annotations, and a library that organizes itself.**
+### Literature management and reading, reimagined — powered by AI.
 
-AI paper reader · PDF translator · literature manager for macOS & Windows
+**Luwen is a desktop app (macOS & Windows) that puts managing papers and reading papers in one window, with an AI engine doing the busywork.**
+Drop in a PDF: AI reads the first page, fills in the record and files it into the right project.
+Click once: AI translates it into a side-by-side bilingual page and annotates it like a supervisor with a red pen.
 
-[**Download**](https://github.com/walterkken/Luwen/releases/latest) · [Website](https://walterkken.github.io/Luwen/) · [中文说明](README.zh-CN.md)
+[**⬇ Download for Mac / Windows**](https://github.com/walterkken/Luwen/releases/latest) · [Website](https://walterkken.github.io/Luwen/) · [中文说明](README.zh-CN.md)
 
-<img src="docs/images/modes.gif" alt="Luwen switches between English, side-by-side bilingual, Chinese and AI-annotated views of a paper" width="860">
+<img src="docs/images/hero.jpg" alt="Luwen: manage your literature library on the left, read an AI-annotated paper on the right" width="900">
+
+<sub>AI paper reader · PDF translator · literature manager · no API key — uses the Claude Code / Codex / Ollama you already have</sub>
 
 </div>
 
-## Why Luwen
+## What it does
 
-Reading papers in a second language means solving two puzzles at once: the science and the language. Full machine translation hides what the authors actually wrote, and a wrong word in a key sentence can change a result. **Luwen keeps the original next to the translation**, adds an AI "mentor" that marks up the argument like a teacher with a red pen, and keeps your PDFs tidy without manual filing.
+| | **1. Drop a PDF** | **2. AI organizes it** | **3. Read with AI** |
+|---|---|---|---|
+| You | drag PDFs into the window | — | click **AI Translate** |
+| Luwen | reads the first page only — fast | title, authors, journal, translated abstract, keywords, cover figure; files it into the right area → project | side-by-side translation, mentor-style annotations, your own marks, one-click citations |
 
-- **No API key needed.** Luwen drives the AI tools you are already signed in to — **Claude Code** (including the one bundled with the Claude desktop app), **Codex CLI**, Gemini CLI, Qwen Code — or a local model in **Ollama** / LM Studio. You use your own subscription; Luwen never touches your credentials.
-- **Bilingual side-by-side reading.** Switch between English, Chinese, side-by-side and the original PDF (⌘1–⌘5). Equations, figures and tables are kept; hover a formula to copy it as LaTeX, or copy any figure to the clipboard.
-- **AI annotations, inline.** Five-color highlights (claim, concept, evidence, concession, method), a note on what each paragraph does and where it is weak, and an argument map at the end.
-- **Drop a PDF, get a clean record.** Luwen reads only the first page on import — title, authors, journal, abstract (translated), keywords and a cover figure — and files the paper into the right project automatically. Full translation runs only when you click.
-- **Your own marks.** Underline, wavy line, circle, highlight and handwritten-style notes right in the text.
-- **Citations in one click.** GB/T 7714, IEEE, APA, MLA, BibTeX and RIS.
-- **Chinese papers too.** CNKI-style journal papers and theses are recognized and shown without translation.
-- **Local-first.** Your library is a plain folder of PDFs and HTML files. Nothing is uploaded except the text you send to your own AI tool.
+## ① Manage your literature
 
-## Screenshots
+**A library that organizes itself.** Areas → projects → papers, a table for everything, cards for each project, and a mind map of the whole library.
 
-| Library | Projects as cards |
+<img src="docs/images/library.jpg" alt="Library table with areas, projects, tags and translation status" width="860">
+
+| Drop a PDF → AI reads the first page | Projects as cards — flip for the abstract |
 |---|---|
-| ![Library table](docs/images/library.jpg) | ![Cards](docs/images/cards.jpg) |
-| **Side-by-side reading** | **AI annotations** |
-| ![Bilingual](docs/images/bilingual.jpg) | ![AI annotation](docs/images/ai-annotation.jpg) |
-| **Argument overview** | **Connect your AI in one step** |
-| ![Overview](docs/images/overview.jpg) | ![AI setup](docs/images/ai-setup.jpg) |
+| ![Import: AI extracts the record from the first page](docs/images/import.jpg) | ![Cards](docs/images/card-flip.jpg) |
+| **Mind map of your library — drag to re-file** | **Citations: GB/T 7714 · IEEE · APA · MLA · BibTeX · RIS** |
+| ![Mind map](docs/images/mindmap.jpg) | ![Citation](docs/images/citation.jpg) |
 
-<sub>All screenshots use a fictional demo paper and invented data.</sub>
+- **Auto metadata on import** — AI reads the first page: title, authors, affiliations, journal, year, DOI, abstract (with translation), keywords and the most representative figure for the card.
+- **Auto filing** — new papers land in the right area and project; anything unsure goes to *Other*.
+- **Full text only when you want it** — importing is instant; translation runs when you click, with a progress bar.
+- **Chinese papers** — CNKI journal papers and theses are recognized and shown without translation.
+- **Plain folders** — every paper is a folder with its PDF and offline HTML pages. No lock-in.
+
+## ② Read papers with an AI by your side
+
+<img src="docs/images/modes.gif" alt="Switching between English, side-by-side, Chinese and AI-annotated views" width="860">
+
+| Side-by-side bilingual reading | AI annotations: five-color highlights + paragraph notes |
+|---|---|
+| ![Bilingual](docs/images/bilingual.jpg) | ![AI annotation](docs/images/ai-annotation.jpg) |
+| **Your own marks, like a teacher's red pen** | **Argument overview at the end** |
+| ![Marks](docs/images/marks.jpg) | ![Overview](docs/images/overview.jpg) |
+
+- **Five views, one shortcut each** — Chinese, side-by-side, English, AI annotation, original PDF (⌘1–⌘5).
+- **AI mentor** — highlights claims, concepts, evidence, concessions and methods; says what each paragraph does, what is clever and where it is weak; ends with the argument skeleton, the one-sentence claim, the strongest and weakest points.
+- **Mark it up** — underline, wavy line, circle, highlighter, and red handwritten-style notes right in the text.
+- **Formulas and figures** — copy any formula as LaTeX, copy any figure to the clipboard.
+
+## ③ The AI engine — no API key
+
+<img src="docs/images/ai-setup.jpg" alt="First-run setup finds the AI tools on your computer" width="760">
+
+Luwen drives the AI you are **already signed in to**: **Claude Code** (including the copy inside the Claude desktop app), **Codex CLI**, Gemini CLI, Qwen Code — or a local model in **Ollama** / LM Studio. Click **Sign in** once; your own subscription does the work. Luwen never reads or stores your credentials, runs every call in an empty sandbox folder, and falls back to the next tool if one fails. API keys (DeepSeek, Zhipu, Qwen…) are optional, under *Advanced*.
 
 ## Install
 
@@ -44,37 +69,36 @@ Download from [**Releases**](https://github.com/walterkken/Luwen/releases/latest
 - **macOS (Apple Silicon)** — `Luwen-x.y.z-mac-arm64.dmg`. The beta is not notarized: right-click the app → **Open** the first time, or run `xattr -dr com.apple.quarantine /Applications/Luwen.app`.
 - **Windows 10/11 (64-bit)** — `Luwen-x.y.z-win-x64.exe`. If SmartScreen appears, click **More info → Run anyway**.
 
-The PDF engine is bundled, so you don't need Python. On first launch Luwen finds the AI tools on your computer; click **Sign in** next to Claude Code or Codex and approve in the browser.
+The PDF engine is bundled — no Python needed.
 
 ## How it compares
 
 | | Luwen | Zotero + translate plugin | Web translators |
 |---|---|---|---|
-| Side-by-side original + translation | ✅ paragraph by paragraph | ⚠️ selection or sidebar | ✅ |
+| Library: areas, projects, tags, mind map | ✅ | ✅ collections & tags | ❌ |
+| AI fills in metadata and files new PDFs | ✅ | ⚠️ needs DOI/identifiers | ❌ |
+| Paragraph-by-paragraph side-by-side translation | ✅ | ⚠️ selection or sidebar | ✅ |
+| AI annotations of the argument | ✅ | ❌ | ❌ |
 | Uses your existing AI subscription, no API key | ✅ | ❌ usually needs a key | ❌ |
-| AI mentor annotations of the argument | ✅ | ❌ | ❌ |
-| Auto metadata + auto filing on drop | ✅ AI first-page read | ✅ via identifiers | ❌ |
 | Copy formulas as LaTeX | ✅ | ❌ | ❌ |
-| Offline single-file HTML per paper | ✅ | ❌ | ❌ |
 
-Luwen is not a replacement for a full reference manager; it focuses on *reading*. Export citations to BibTeX/RIS to use with Zotero.
+Export to BibTeX/RIS anytime to keep using Zotero alongside.
 
 ## Build from source
 
 Requires Node.js 20+ and Python 3 with PyMuPDF.
 
 ```bash
-git clone https://github.com/walterkken/Luwen.git
-cd Luwen
+git clone https://github.com/walterkken/Luwen.git && cd Luwen
 npm install
 npm start
 npm test        # end-to-end test with a fake PDF and a fake AI CLI
 ```
 
-Architecture: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Contributing: [CONTRIBUTING.md](CONTRIBUTING.md). Good first issues: an English UI, Linux builds, more citation styles.
+Architecture: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) · Contributing: [CONTRIBUTING.en.md](CONTRIBUTING.en.md) · Good first issues: English UI, Linux build, more citation styles.
 
 ## License
 
-Source-available, **free for personal and non-commercial use** ([PolyForm Noncommercial 1.0.0](LICENSE)). Commercial use needs a paid license — see [COMMERCIAL.md](COMMERCIAL.md). The PDF engine in `python/` is AGPL-3.0 because it is built on PyMuPDF.
+Source-available, **free for personal and non-commercial use** ([PolyForm Noncommercial 1.0.0](LICENSE)). Commercial use needs a paid license — see [COMMERCIAL.md](COMMERCIAL.md). The PDF engine in `python/` is AGPL-3.0 (built on PyMuPDF).
 
-<sub>Keywords: AI paper reader, PDF translator, bilingual PDF, side-by-side translation, academic paper translation, literature management, reference manager, Zotero alternative, research paper annotation, Claude Code, Codex, Ollama, 论文翻译, 文献阅读, 文献管理, 中英对照.</sub>
+<sub>All screenshots use a fictional demo paper and invented data. Keywords: AI paper reader, AI literature management, reference manager, PDF translator, bilingual PDF, side-by-side translation, academic paper translation, research paper annotation, Zotero alternative, Claude Code, Codex, Ollama, 文献管理, 文献阅读, 论文翻译, PDF翻译, 中英对照, AI批注.</sub>
