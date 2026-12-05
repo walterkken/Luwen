@@ -1,0 +1,96 @@
+{
+  "meta": {
+    "title": "Reading Side by Side: A Fictional Eye-Tracking Study of Bilingual Paper Reading",
+    "titleZh": "对照着读：一项关于双语读论文的虚构眼动研究",
+    "authors": ["Lin Example", "Morgan Sample", "Chen Placeholder"],
+    "affil": "Department of Imaginary Studies, Demo University",
+    "year": "2026",
+    "journal": "Journal of Demonstration Science",
+    "abstract": "Non-native researchers spend a large share of their reading time decoding language rather than ideas. We built a fictional eye-tracking study with 48 graduate students who read the same papers in three layouts: English only, machine translation only, and a side-by-side bilingual layout. The bilingual layout cut reading time by 31% compared with English only, while comprehension scores stayed at the English-only level and were 12 points higher than translation only. Readers used the Chinese text to skim and returned to the English text for key claims. We argue that translation should support, not replace, the original. All data in this demo paper are invented.",
+    "abstractZh": "非母语研究者读论文时，很大一部分时间花在“解码语言”而不是理解思想上。我们设计了一项虚构的眼动研究：48 名研究生分别用三种版式阅读同样的论文——纯英文、纯机器翻译、中英对照。与纯英文相比，对照版把阅读时间缩短了 31%，理解得分与纯英文持平，并比纯译文高 12 分。读者用中文快速略读，遇到关键论断再回到英文。我们认为翻译应当辅助原文，而不是取代原文。本演示论文中的数据均为虚构。",
+    "keywords": ["bilingual reading", "eye tracking", "machine translation", "academic reading"],
+    "method": "实验研究"
+  },
+  "paras": [
+    {
+      "sec": "I. INTRODUCTION", "secZh": "一、引言",
+      "en": "Every week, millions of researchers read papers written in a language that is not their own. For them, a dense methods section is two puzzles at once: the science, and the English.",
+      "zh": "每周都有数以百万计的研究者在读用非母语写成的论文。对他们来说，一段晦涩的方法部分同时是两道难题：一道是科学本身，另一道是英语。",
+      "func": "提出问题", "role": "用一个人人有共鸣的场景把读者拉进来，为全文的“语言负担”论点铺路。", "note": "开头很有画面感；但“数以百万计”没有出处，正式论文里需要引用数据。",
+      "hl": [["two puzzles at once", "concept"], ["the science, and the English", "thesis"]]
+    },
+    {
+      "en": "Machine translation removes the second puzzle but creates a new one: readers can no longer see what the authors actually wrote. Small errors in a key sentence can quietly change the meaning of a result.",
+      "zh": "机器翻译解决了第二道难题，却带来新的问题：读者再也看不到作者原本写的是什么。关键句里的一个小错，就可能悄悄改变结果的含义。",
+      "func": "指出现有方案的缺陷", "role": "先承认翻译的好处，再转折指出风险，属于“让步—反驳”结构。", "note": "论证干净利落。可以补一个真实的误译例子，会更有说服力。",
+      "hl": [["Machine translation removes the second puzzle", "concession"], ["Small errors in a key sentence can quietly change the meaning of a result", "evidence"]]
+    },
+    {
+      "en": "We ask a simple question: does showing the original and the translation side by side let readers move faster without losing accuracy?",
+      "zh": "我们提出一个简单的问题：把原文和译文并排放在一起，能否让读者读得更快，同时不丢失准确性？",
+      "func": "研究问题", "role": "全文的核心问题，后面的实验都围绕“速度”和“准确性”两个指标展开。", "note": "问题提得非常聚焦，两个指标可测量，这是好研究问题的样子。",
+      "hl": [["does showing the original and the translation side by side let readers move faster without losing accuracy", "thesis"]]
+    },
+    {
+      "sec": "II. METHOD", "secZh": "二、方法",
+      "en": "Forty-eight graduate students in engineering and life sciences took part. Each read six short papers, two in each layout, in a counterbalanced order while an eye tracker recorded where they looked.",
+      "zh": "48 名工科和生命科学方向的研究生参加了实验。每人读 6 篇短论文，每种版式各 2 篇，顺序经过平衡处理，同时用眼动仪记录他们的注视位置。",
+      "func": "交代实验设计", "role": "说明样本与被试内设计，是后面所有结果可信度的基础。", "note": "被试内设计加顺序平衡是对的；但 48 人、只来自两个学科，推广到其他领域要谨慎。",
+      "hl": [["Forty-eight graduate students", "method"], ["counterbalanced order", "method"]]
+    },
+    {
+      "en": "We define reading efficiency as comprehension per minute, E = S / T, where S is the comprehension score out of 100 and T is the reading time in minutes.",
+      "zh": "我们把阅读效率定义为每分钟获得的理解量，E = S / T，其中 S 是满分 100 的理解得分，T 是以分钟计的阅读时间。",
+      "func": "定义指标", "role": "把“又快又准”合成一个可比较的数字，方便后面三种版式直接对比。", "note": "指标直观；但它默认速度和理解可以互换，读者可能会质疑这一点。",
+      "hl": [["reading efficiency as comprehension per minute", "concept"]]
+    },
+    {
+      "sec": "III. RESULTS", "secZh": "三、结果",
+      "en": "The side-by-side layout was the fastest overall. Mean reading time fell from 21.4 minutes with English only to 14.8 minutes, a 31% reduction, while comprehension stayed at 82 out of 100.",
+      "zh": "对照版整体最快。平均阅读时间从纯英文的 21.4 分钟降到 14.8 分钟，缩短了 31%，而理解得分保持在 82 分（满分 100）。",
+      "func": "报告主要结果", "role": "直接回答研究问题中的“速度”一半，并顺带说明准确性没有下降。", "note": "数字给得具体；如果能报告置信区间或效应量就更规范了。",
+      "hl": [["a 31% reduction", "evidence"], ["comprehension stayed at 82 out of 100", "evidence"]]
+    },
+    {
+      "en": "Translation-only reading was nearly as fast, but comprehension dropped to 70. Errors clustered around sentences with negation and hedging, where small wording changes matter most.",
+      "zh": "纯译文几乎一样快，但理解得分降到 70 分。错误集中在含否定和含糊限定语的句子上——这些地方措辞的细微变化最要紧。",
+      "func": "对比与解释", "role": "回答问题中的“准确性”一半，并用错误分布解释原因，支撑引言里的担忧。", "note": "这是全文最有力的一段：不只给出差距，还指出差距出在哪里。",
+      "hl": [["comprehension dropped to 70", "evidence"], ["negation and hedging", "concept"]]
+    },
+    {
+      "en": "Eye-tracking data show a clear pattern: readers skimmed the Chinese column first, then jumped to the English column for key claims, numbers and definitions.",
+      "zh": "眼动数据呈现出清晰的模式：读者先略读中文栏，再在关键论断、数字和定义处跳回英文栏。",
+      "func": "揭示机制", "role": "用过程数据说明对照版为什么有效，把结果从“是什么”推进到“为什么”。", "note": "机制解释很漂亮；不过“清晰的模式”最好配上量化指标，比如跳转次数。",
+      "hl": [["skimmed the Chinese column first, then jumped to the English column", "evidence"]]
+    },
+    {
+      "sec": "IV. DISCUSSION", "secZh": "四、讨论",
+      "en": "One could argue that the gains come from novelty rather than layout. However, the advantage held in the second half of the session, when the layout was no longer new.",
+      "zh": "有人可能会说，提升来自新鲜感而不是版式本身。然而在实验后半段、版式已不再新鲜时，优势依然存在。",
+      "func": "预先反驳", "role": "主动提出最可能的反对意见并用数据回应，增强结论的稳健性。", "note": "很好的“让步—反驳”。但“后半段”仍在同一次实验里，长期效果还需要追踪研究。",
+      "hl": [["the gains come from novelty rather than layout", "concession"], ["the advantage held in the second half of the session", "evidence"]]
+    },
+    {
+      "sec": "V. CONCLUSION", "secZh": "五、结论",
+      "en": "Translation should support the original rather than replace it. A side-by-side layout gives non-native readers the speed of their first language and the precision of the source.",
+      "zh": "翻译应当辅助原文，而不是取代原文。对照版式让非母语读者同时拥有母语的速度和原文的精确。",
+      "func": "总结主张", "role": "把实验结果提升为一条设计原则，呼应引言。", "note": "结论清楚有力，适合引用；但要记得这是基于虚构数据的演示论文。",
+      "hl": [["Translation should support the original rather than replace it", "thesis"]]
+    }
+  ],
+  "figs": [
+    { "after": 5, "caption": "Fig. 1. Mean reading time (minutes) for the three layouts.", "captionZh": "图 1  三种版式的平均阅读时间（分钟）。", "bars": [21.4, 15.1, 14.8], "labels": ["English", "Translation", "Side by side"] }
+  ],
+  "overview": {
+    "skeleton": { "problem": "非母语研究者读论文要同时解两道题：科学和英语", "thesis": "中英对照能让人读得更快且不丢准确性", "evidence": "阅读时间缩短 31%，理解得分持平；纯译文理解掉到 70", "rebuttal": "提升不是新鲜感带来的：后半段优势依然存在", "conclusion": "翻译应辅助原文而不是取代原文" },
+    "claim": "并排展示原文和译文，能让非母语读者既快又准地读论文。",
+    "strongest": "用错误分布（否定、含糊限定语）解释纯译文为什么不准，把结果和机制连了起来。",
+    "weakest": "样本只有 48 名研究生、两个学科，且只测了单次实验，长期效果和推广性都没有证据。"
+  },
+  "terms": [
+    { "en": "side-by-side layout", "zh": "对照版式" },
+    { "en": "reading efficiency", "zh": "阅读效率" },
+    { "en": "comprehension score", "zh": "理解得分" },
+    { "en": "eye tracker", "zh": "眼动仪" }
+  ]
+}

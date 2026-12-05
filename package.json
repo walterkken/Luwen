@@ -1,0 +1,89 @@
+{
+  "name": "luwen",
+  "productName": "Luwen",
+  "version": "0.3.1",
+  "description": "路文 Luwen：AI 读论文——中英对照翻译、导师式批注、文献自动整理。Read research papers with your own AI: bilingual side-by-side translation, mentor-style annotations, auto-organized library.",
+  "main": "app/main.js",
+  "scripts": {
+    "start": "electron .",
+    "preview": "node scripts/preview-server.js",
+    "test": "node --test test/*.test.js",
+    "dist:mac": "electron-builder --mac",
+    "dist:win": "electron-builder --win",
+    "build:py": "python3 -m PyInstaller --noconfirm --onedir --name litreader-pdf --distpath dist-py --workpath build-py --specpath build-py --paths python --exclude-module numpy --exclude-module pandas --exclude-module tkinter python/pdftool.py"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.14.0",
+    "temml": "^0.14.0"
+  },
+  "devDependencies": {
+    "electron": "^45.0.0",
+    "electron-builder": "^26.0.12"
+  },
+  "build": {
+    "appId": "io.github.walterkken.luwen",
+    "productName": "Luwen",
+    "files": [
+      "app/**/*",
+      "package.json",
+      "node_modules/**/*",
+      "!node_modules/electron/**",
+      "!node_modules/electron-builder/**"
+    ],
+    "extraResources": [
+      {
+        "from": "python",
+        "to": "python",
+        "filter": [
+          "**/*.py",
+          "requirements.txt"
+        ]
+      },
+      {
+        "from": "dist-py/litreader-pdf",
+        "to": "pdftool",
+        "filter": [
+          "**/*"
+        ]
+      }
+    ],
+    "mac": {
+      "category": "public.app-category.education",
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "arm64"
+          ]
+        }
+      ],
+      "identity": null,
+      "hardenedRuntime": false
+    },
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "artifactName": "${productName}-${version}-${os}-${arch}.${ext}",
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "shortcutName": "LitReader"
+    },
+    "directories": {
+      "output": "dist"
+    }
+  },
+  "license": "PolyForm-Noncommercial-1.0.0",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/walterkken/Luwen"
+  }
+}

@@ -1,0 +1,15 @@
+node_modules/
+dist/
+.DS_Store
+*.log
+_install_*.tar.gz
+__pycache__/
+*.pyc
+# 本地数据、密钥（不要提交）
+.env
+.env.*
+settings.json
+*.pem
+.venv/
+dist-py/
+build-py/

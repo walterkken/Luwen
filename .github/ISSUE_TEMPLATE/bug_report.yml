@@ -1,0 +1,33 @@
+name: 🐞 Bug report / 问题反馈
+description: Something doesn't work / 有地方不正常
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened? / 发生了什么？
+      description: Steps to reproduce, what you expected, what you saw. / 怎么操作、期望什么、实际看到什么。
+    validations:
+      required: true
+  - type: dropdown
+    id: os
+    attributes:
+      label: OS / 系统
+      options: [macOS (Apple Silicon), macOS (Intel), Windows 10/11, Linux]
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: App version / 软件版本
+      placeholder: "0.3.0"
+  - type: input
+    id: ai
+    attributes:
+      label: AI tool in use / 用的 AI 工具
+      placeholder: "Claude Code / Codex / Ollama qwen3 …"
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs or screenshots / 日志或截图
+      description: Please don't attach copyrighted paper PDFs. / 请不要上传受版权保护的论文 PDF。

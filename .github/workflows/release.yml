@@ -1,0 +1,84 @@
+# 打包 路文 Luwen：macOS（Apple 芯片 .dmg）+ Windows（.exe 安装包），发布到 GitHub Release。
+# 触发：推送 v* 标签；手动运行（Actions → Build installers → Run workflow）；或提交信息里带 [build]。
+name: Build installers
+
+on:
+  push:
+    tags: ['v*']
+    branches: ['claude/**', 'main']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    if: github.event_name != 'push' || startsWith(github.ref, 'refs/tags/') || contains(github.event.head_commit.message, '[build]')
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-latest      # Apple 芯片（arm64）
+            target: --mac --arm64
+          - os: windows-latest
+            target: --win --x64
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      # PDF 解析组件：把 python/ 里的脚本和 PyMuPDF 冻结成独立程序，用户不用装 Python
+      - name: Build PDF tool (PyInstaller)
+        shell: bash
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r python/requirements.txt pyinstaller
+          python -m PyInstaller --noconfirm --onedir --name litreader-pdf \
+            --distpath dist-py --workpath build-py --specpath build-py \
+            --paths python --exclude-module numpy --exclude-module pandas --exclude-module tkinter \
+            python/pdftool.py
+          ./dist-py/litreader-pdf/litreader-pdf --version
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Install
+        run: npm install --no-audit --no-fund
+
+      - name: Package
+        run: npx electron-builder ${{ matrix.target }} --publish never
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'   # 没有 Apple 开发者证书：不签名
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Luwen-${{ runner.os }}
+          path: |
+            dist/*.dmg
+            dist/*.exe
+          if-no-files-found: error
+
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: out
+          merge-multiple: true
+      - name: Version
+        id: v
+        run: echo "tag=v$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || steps.v.outputs.tag }}
+          target_commitish: ${{ github.sha }}
+          name: 路文 Luwen ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || steps.v.outputs.tag }}
+          prerelease: true
+          body_path: docs/RELEASE_NOTES.md
+          files: out/*

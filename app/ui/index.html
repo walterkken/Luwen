@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' lit: data: blob:; img-src 'self' lit: data: blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; frame-src 'self' lit: about: data: blob:; script-src 'self' 'unsafe-inline'; connect-src 'self' lit:">
+<title>路文 Luwen</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div id="app" class="app">
+  <aside id="sidebar" class="sidebar">
+    <div class="sb-top drag">
+      <button class="icon-btn nodrag" id="btnSidebar" title="隐藏侧边栏（⌘\）"></button>
+    </div>
+    <label class="search nodrag">
+      <span class="search-ico" data-ico="search"></span>
+      <input id="search" type="search" placeholder="搜索标题、作者、摘要" autocomplete="off">
+      <kbd>⌘F</kbd>
+    </label>
+    <nav id="sbNav" class="sb-nav"></nav>
+    <div class="sb-bottom">
+      <button class="sb-item ai-chip" id="aiChip" title="本机 AI 工具"><i class="dot"></i><span class="name">AI：检测中…</span></button>
+      <button class="sb-item" id="btnSettings"><span class="ico" data-ico="gear"></span><span>设置</span></button>
+    </div>
+  </aside>
+  <main id="main" class="main">
+    <header id="toolbar" class="toolbar drag"></header>
+    <section id="view" class="view"></section>
+  </main>
+ </div>
+<!-- 阅读模式：从底部拉上来的“纸张”，盖住文献库；向下拉（或 ⌘E / Esc）回到管理模式 -->
+<section id="readerSheet" class="sheet" aria-label="阅读">
+  <div class="sheet-grip" id="sheetGrip" title="向下拉回文献库（⌘E）"><i></i></div>
+  <header id="rToolbar" class="toolbar drag"></header>
+  <section id="rView" class="view"></section>
+</section>
+<button id="peek" class="peek" hidden title="向上拉或点击，继续阅读（⌘E）"><i class="grip"></i><span id="peekTitle"></span></button>
+<div id="appOverlays">
+  <div id="dropzone" class="dropzone"><div><span data-ico="doc"></span><b>松开导入 PDF</b><small id="dropHint"></small></div></div>
+  <div id="toasts" class="toasts"></div>
+  <div id="layer"></div>
+</div>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,14 @@
+name: ✨ Feature request / 功能建议
+description: An idea to make reading papers better / 让读论文更顺手的想法
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What are you trying to do? / 你想做什么？
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: Your idea / 你的想法
