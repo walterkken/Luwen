@@ -51,7 +51,7 @@ header b{font-size:20px}header .sp{flex:1}.hero{max-width:1140px;margin:0 auto;p
 .steps h3{margin:0 0 8px;font-size:19px}.steps p{margin:0;color:#555}
 section.part{max-width:1140px;margin:80px auto 0;padding:0 24px}section.part h2{font-size:clamp(26px,3.6vw,38px);margin:0 0 8px}section.part>p{color:#555;font-size:18px;max-width:860px;margin:0 0 18px}
 ul.pts{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:6px 24px;padding-left:20px;color:#333;margin:0 0 24px}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(460px,1fr));gap:26px;margin-top:26px}.grid figure{margin:0}.grid figcaption{text-align:center;color:#666;margin-top:8px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(100%,1fr));gap:26px;margin-top:26px}.grid figure{margin:0}.grid figcaption{text-align:center;color:#666;margin-top:8px}
 .note{text-align:center;color:#999;font-size:13px;margin:40px 16px 0}footer{text-align:center;color:#888;font-size:14px;padding:30px 24px 48px}
 .cta{text-align:center;margin:60px 0 0}"""
 def figs(t, items):
@@ -72,7 +72,6 @@ for k, t in T.items():
 <header><b>路文 Luwen</b><span class="sp"></span><a href="{REPO}">GitHub</a><a href="{t['other']}">{t['otherLabel']}</a></header>
 <section class="hero"><p class="kicker">{t['kicker']}</p><h1>{t['h1']}</h1><p class="what">{t['what']}</p>
 <a class="btn" href="{REL}">{t['dl']}</a><a class="btn g" href="{REPO}">{t['gh']}</a><div class="free">{t['free']}</div></section>
-<div class="wide"><img src="{t['img']}hero.jpg" alt="{t['s1']} / {t['s2']}" width="2000" height="900"></div>
 <section class="steps">{''.join(f'<div><h3><i>{i+1}</i>{a}</h3><p>{b}</p></div>' for i, (a, b) in enumerate(t['steps']))}</section>
 <section class="part"><h2>{t['s1']}</h2><p>{t['s1d']}</p><ul class="pts">{''.join(f'<li>{x}</li>' for x in t['s1list'])}</ul>
 <img src="{t['img']}library.jpg" alt="{t['s1']}" loading="lazy" width="1600" height="1000">{figs(t, t['s1shots'])}</section>

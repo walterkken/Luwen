@@ -10,55 +10,86 @@
 
 [**⬇ 下载 Mac / Windows 版**](https://github.com/walterkken/Luwen/releases/latest) · [介绍页](https://walterkken.github.io/Luwen/zh/) · [English](README.md)
 
-<img src="docs/images/hero.jpg" alt="路文：左边管理文献库，右边阅读 AI 批注过的论文" width="900">
 
 <sub>AI 文献管理 · AI 读论文 · PDF 论文翻译 · 不用 API Key，直接用你已有的 Claude Code / Codex / Ollama</sub>
 
 </div>
 
-## 它能做什么
+## 软件截图
 
-| | **1. 拖进 PDF** | **2. AI 自动整理** | **3. 和 AI 一起读** |
-|---|---|---|---|
-| 你 | 把 PDF 拖进窗口 | — | 点“AI 翻译” |
-| 路文 | 只读首页，几秒就好 | 题目、作者、期刊、翻译好的摘要、关键词、代表图；自动归到 领域 → 课题 | 逐段中英对照、导师式批注、自己的标记、一键引用 |
+以下都是路文实际运行时的截图（论文为虚构演示内容）。
 
 ## ① 管理文献
 
-**会自己整理的文献库。** 领域 → 课题 → 论文；全部文献用表格看，每个课题用卡片看，整个库还能看成一张脉络图。
+### 1. 文献库总览
 
-<img src="docs/images/library.jpg" alt="文献库：领域、课题、标签和翻译状态" width="860">
+<img src="docs/images/library.jpg" alt="1. 文献库总览" width="860">
 
-| 拖进 PDF → AI 读首页出题录 | 课题卡片，单击翻面看中文摘要 |
-|---|---|
-| ![导入](docs/images/import.jpg) | ![卡片](docs/images/card-flip.jpg) |
-| **脉络图：拖动论文就能重新归类** | **引用：GB/T 7714 · IEEE · APA · MLA · BibTeX · RIS** |
-| ![脉络图](docs/images/mindmap.jpg) | ![引用](docs/images/citation.jpg) |
+左边是“领域 → 课题”树，右边是全部文献表格：题目、作者、年份、期刊、所属课题、翻译状态一目了然。顶部的文献夹可以直接拖入 PDF，AI 会自动归到对应课题，拿不准的放“其他”。
 
-- **导入即有题录**：AI 读首页，拿到题目、作者、单位、期刊、年份、DOI、摘要（附中文）、关键词，并挑出最有代表性的图做卡片封面。
-- **自动归类**：新论文自动放进对应的领域和课题，拿不准的放“其他”。
-- **全文按需处理**：导入不等待，要读全文时点一下，有进度条。
-- **中文论文**：能识别知网期刊论文和学位论文，不用翻译，直接排成阅读版。
-- **普通文件夹**：每篇论文一个文件夹，里面是 PDF 和离线 HTML，不绑架你的数据。
+### 2. 拖进 PDF，AI 自动补全题录
 
-## ② 和 AI 一起读论文
+<img src="docs/images/import.jpg" alt="2. 拖进 PDF，AI 自动补全题录" width="860">
 
-<img src="docs/images/modes.gif" alt="在英文、对照、中文和 AI 批注之间切换" width="860">
+导入时只读首页，几秒就好：题目、作者、单位、期刊、年份、DOI、摘要（附中文翻译）、关键词都由 AI 填好。全文要读的时候再点“AI 翻译”。
 
-| 逐段中英对照 | AI 批注：五色高亮 + 逐段点评 |
-|---|---|
-| ![对照](docs/images/bilingual.jpg) | ![AI 批注](docs/images/ai-annotation.jpg) |
-| **自己的标记，像老师批改作文** | **文末论证结构总览** |
-| ![标记](docs/images/marks.jpg) | ![总览](docs/images/overview.jpg) |
+### 3. 课题卡片
 
-- **五种视图，一键切换**：中文 / 对照 / English / AI 批注 / PDF 原文（⌘1–⌘5）。
-- **AI 导师**：标出论点、概念、证据、让步反驳、方法；每段说清“在干什么、好在哪、漏洞在哪”；文末给出论证骨架、一句话主张、最强处和最弱处。
-- **随手标记**：划线、波浪线、圈出、荧光笔，红色楷体批语直接写在行间。
-- **公式和图片**：公式一键复制为 LaTeX，图片一键复制到剪贴板。
+<img src="docs/images/card-flip.jpg" alt="3. 课题卡片" width="860">
+
+每个课题一组卡片，封面是论文里最有代表性的图。单击翻面看中文摘要，双击打开阅读。
+
+### 4. 脉络图
+
+<img src="docs/images/mindmap.jpg" alt="4. 脉络图" width="860">
+
+整个文献库按“领域 → 课题 → 论文”画成一张图。把论文拖到另一个分支，就完成了重新归类。
+
+### 5. 一键引用
+
+<img src="docs/images/citation.jpg" alt="5. 一键引用" width="860">
+
+支持 GB/T 7714、IEEE、APA、MLA、BibTeX、RIS 六种格式，中文论文和学位论文按国标格式输出。
+
+## ② 阅读文献
+
+### 6. 五种视图一键切换
+
+<img src="docs/images/modes.gif" alt="6. 五种视图一键切换" width="860">
+
+中文 / 对照 / English / AI 批注 / PDF 原文，快捷键 ⌘1–⌘5。
+
+### 7. 逐段中英对照
+
+<img src="docs/images/bilingual.jpg" alt="7. 逐段中英对照" width="860">
+
+英文原文和中文译文逐段对齐，公式、图表保留在原位。公式可一键复制为 LaTeX，图片可一键复制。
+
+### 8. AI 批注
+
+<img src="docs/images/ai-annotation.jpg" alt="8. AI 批注" width="860">
+
+AI 像导师一样读论文：五色高亮标出论点、概念、证据、让步反驳、方法；右栏逐段点评“这段在干什么、好在哪、漏洞在哪”。
+
+### 9. 自己的标记
+
+<img src="docs/images/marks.jpg" alt="9. 自己的标记" width="860">
+
+选中文字就能划线、波浪线、圈出、荧光笔，或写红色批语，直接显示在正文里，像老师批改作文。
+
+### 10. 论证结构总览
+
+<img src="docs/images/overview.jpg" alt="10. 论证结构总览" width="860">
+
+文末给出全文论证骨架、一句话主张、最强处和最弱处，读完马上能复述。
 
 ## ③ AI 引擎：不用 API Key
 
-<img src="docs/images/ai-setup.jpg" alt="第一次打开自动找到你电脑上的 AI 工具" width="760">
+### 11. 第一次打开：自动找到你电脑上的 AI
+
+<img src="docs/images/ai-setup.jpg" alt="11. 第一次打开：自动找到你电脑上的 AI" width="760">
+
+
 
 路文直接驱动你**已经登录**的 AI：**Claude Code**（Claude 桌面版自带的也行）、**Codex CLI**、Gemini CLI、Qwen Code，或 **Ollama** / LM Studio 本机模型。点一次“登录”，用的就是你自己的订阅额度。路文不读取、不保存任何登录信息，每次调用都在空的临时文件夹里进行，某个工具失败会自动换下一个。DeepSeek、智谱、千问等 API Key 放在“高级”里，一般用不到。
 

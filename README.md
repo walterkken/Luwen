@@ -10,55 +10,86 @@ Click once: AI translates it into a side-by-side bilingual page and annotates it
 
 [**⬇ Download for Mac / Windows**](https://github.com/walterkken/Luwen/releases/latest) · [Website](https://walterkken.github.io/Luwen/) · [中文说明](README.zh-CN.md)
 
-<img src="docs/images/hero.jpg" alt="Luwen: manage your literature library on the left, read an AI-annotated paper on the right" width="900">
 
 <sub>AI paper reader · PDF translator · literature manager · no API key — uses the Claude Code / Codex / Ollama you already have</sub>
 
 </div>
 
-## What it does
+## Screenshots
 
-| | **1. Drop a PDF** | **2. AI organizes it** | **3. Read with AI** |
-|---|---|---|---|
-| You | drag PDFs into the window | — | click **AI Translate** |
-| Luwen | reads the first page only — fast | title, authors, journal, translated abstract, keywords, cover figure; files it into the right area → project | side-by-side translation, mentor-style annotations, your own marks, one-click citations |
+All screenshots below are from the running app (the papers are fictional demo content).
 
 ## ① Manage your literature
 
-**A library that organizes itself.** Areas → projects → papers, a table for everything, cards for each project, and a mind map of the whole library.
+### 1. The library
 
-<img src="docs/images/library.jpg" alt="Library table with areas, projects, tags and translation status" width="860">
+<img src="docs/images/library.jpg" alt="1. The library" width="860">
 
-| Drop a PDF → AI reads the first page | Projects as cards — flip for the abstract |
-|---|---|
-| ![Import: AI extracts the record from the first page](docs/images/import.jpg) | ![Cards](docs/images/card-flip.jpg) |
-| **Mind map of your library — drag to re-file** | **Citations: GB/T 7714 · IEEE · APA · MLA · BibTeX · RIS** |
-| ![Mind map](docs/images/mindmap.jpg) | ![Citation](docs/images/citation.jpg) |
+Areas → projects on the left, every paper in a table on the right: title, authors, year, journal, project and translation status. Drop PDFs onto the shelf at the top and AI files them into the right project; anything unsure goes to Other.
 
-- **Auto metadata on import** — AI reads the first page: title, authors, affiliations, journal, year, DOI, abstract (with translation), keywords and the most representative figure for the card.
-- **Auto filing** — new papers land in the right area and project; anything unsure goes to *Other*.
-- **Full text only when you want it** — importing is instant; translation runs when you click, with a progress bar.
-- **Chinese papers** — CNKI journal papers and theses are recognized and shown without translation.
-- **Plain folders** — every paper is a folder with its PDF and offline HTML pages. No lock-in.
+### 2. Drop a PDF, AI fills in the record
 
-## ② Read papers with an AI by your side
+<img src="docs/images/import.jpg" alt="2. Drop a PDF, AI fills in the record" width="860">
 
-<img src="docs/images/modes.gif" alt="Switching between English, side-by-side, Chinese and AI-annotated views" width="860">
+Import reads only the first page, so it takes seconds: title, authors, affiliations, journal, year, DOI, abstract (with translation) and keywords are filled in by AI. Translate the full text when you need it.
 
-| Side-by-side bilingual reading | AI annotations: five-color highlights + paragraph notes |
-|---|---|
-| ![Bilingual](docs/images/bilingual.jpg) | ![AI annotation](docs/images/ai-annotation.jpg) |
-| **Your own marks, like a teacher's red pen** | **Argument overview at the end** |
-| ![Marks](docs/images/marks.jpg) | ![Overview](docs/images/overview.jpg) |
+### 3. Project cards
 
-- **Five views, one shortcut each** — Chinese, side-by-side, English, AI annotation, original PDF (⌘1–⌘5).
-- **AI mentor** — highlights claims, concepts, evidence, concessions and methods; says what each paragraph does, what is clever and where it is weak; ends with the argument skeleton, the one-sentence claim, the strongest and weakest points.
-- **Mark it up** — underline, wavy line, circle, highlighter, and red handwritten-style notes right in the text.
-- **Formulas and figures** — copy any formula as LaTeX, copy any figure to the clipboard.
+<img src="docs/images/card-flip.jpg" alt="3. Project cards" width="860">
+
+Each project is a set of cards with the paper's most representative figure as the cover. Click to flip for the abstract, double-click to read.
+
+### 4. Mind map
+
+<img src="docs/images/mindmap.jpg" alt="4. Mind map" width="860">
+
+The whole library as one map: areas → projects → papers. Drag a paper to another branch to re-file it.
+
+### 5. One-click citations
+
+<img src="docs/images/citation.jpg" alt="5. One-click citations" width="860">
+
+GB/T 7714, IEEE, APA, MLA, BibTeX and RIS.
+
+## ② Read papers
+
+### 6. Five views, one shortcut each
+
+<img src="docs/images/modes.gif" alt="6. Five views, one shortcut each" width="860">
+
+Chinese, side-by-side, English, AI annotation and the original PDF (⌘1–⌘5).
+
+### 7. Side-by-side translation
+
+<img src="docs/images/bilingual.jpg" alt="7. Side-by-side translation" width="860">
+
+Original and translation aligned paragraph by paragraph, with formulas and figures in place. Copy any formula as LaTeX or any figure to the clipboard.
+
+### 8. AI annotations
+
+<img src="docs/images/ai-annotation.jpg" alt="8. AI annotations" width="860">
+
+The AI reads like a supervisor: five-color highlights for claims, concepts, evidence, concessions and methods, plus a note on every paragraph saying what it does, what is clever and where it is weak.
+
+### 9. Your own marks
+
+<img src="docs/images/marks.jpg" alt="9. Your own marks" width="860">
+
+Select text to underline, add a wavy line, circle, highlight or write a red note, right in the text.
+
+### 10. Argument overview
+
+<img src="docs/images/overview.jpg" alt="10. Argument overview" width="860">
+
+At the end: the argument skeleton, the one-sentence claim, and the strongest and weakest points.
 
 ## ③ The AI engine — no API key
 
-<img src="docs/images/ai-setup.jpg" alt="First-run setup finds the AI tools on your computer" width="760">
+### 11. First run finds the AI on your computer
+
+<img src="docs/images/ai-setup.jpg" alt="11. First run finds the AI on your computer" width="760">
+
+
 
 Luwen drives the AI you are **already signed in to**: **Claude Code** (including the copy inside the Claude desktop app), **Codex CLI**, Gemini CLI, Qwen Code — or a local model in **Ollama** / LM Studio. Click **Sign in** once; your own subscription does the work. Luwen never reads or stores your credentials, runs every call in an empty sandbox folder, and falls back to the next tool if one fails. API keys (DeepSeek, Zhipu, Qwen…) are optional, under *Advanced*.
 
