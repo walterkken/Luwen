@@ -176,11 +176,11 @@ class Pipeline {
 
     // ⑥ 期刊信息：先看本地缓存，再查 easyScholar（填了 Key 时），都没有就让 AI 给参考信息
     if (!patch.metrics && patch.journal) {
-      this.progress(id, 'import', 65, '查期刊信息：' + patch.journal);
+      this.progress(id, 'import', 65, '联网查期刊信息：' + patch.journal);
       try {
         if (this.set.get('easyScholarKey')) await this.lookupMetrics(id);
         else if (useAi) {
-          const jm = await aiJournalInfo(this.ctx.ai, patch.journal, { lang: patch.lang });
+          const jm = await aiJournalInfo(this.ctx.ai, patch.journal, { lang: patch.lang, issn: cr && cr.issn });
           if (jm) this.applyMetrics(patch.journal, jm);
         }
         this.writeFront(id);
@@ -269,7 +269,7 @@ class Pipeline {
       });
       fs.writeFileSync(path.join(dir, 'front-ai.json'), JSON.stringify({ body: am.body, provider: am.provider }, null, 1));
       p = lib.get(id);
-      if (!p.metrics && p.journal && !this.set.get('easyScholarKey')) {
+      if ((!p.metrics || (p.metrics.ai && !p.metrics.web)) && p.journal && !this.set.get('easyScholarKey')) {
         try { const jm = await aiJournalInfo(this.ctx.ai, p.journal, { lang: p.lang }); if (jm) this.applyMetrics(p.journal, jm); } catch (_) {}
       }
     } catch (e) {
@@ -284,13 +284,21 @@ class Pipeline {
 
   journalMetricsCached(paper) {
     const j = this.lib.getJournal(paper.journal);
+    if (j && j.ai && !j.web) return null;   // 早先 AI 凭记忆给的不算，重新联网查
     return j ? { ...j } : null;
   }
 
   async lookupMetrics(id) {
     const p = this.lib.get(id);
-    const m = await metrics.lookup(p.journal, this.set.get('easyScholarKey'));
+    let m;
+    if (this.set.get('easyScholarKey')) m = await metrics.lookup(p.journal, this.set.get('easyScholarKey'));
+    else {
+      // 没有 easyScholar Key：让 Claude Code / Codex 联网搜索，查不到就不显示
+      m = await aiJournalInfo(this.ctx.ai, p.journal, { lang: p.lang });
+      if (!m) throw new Error('联网没查到这本期刊的收录和分区信息');
+    }
     this.applyMetrics(p.journal, m);
+    try { this.writeFront(id); } catch (_) {}
     return m;
   }
 

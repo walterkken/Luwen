@@ -36,9 +36,11 @@ process.stdin.on('end', () => {
       titleZh: '假 AI：深度学习暂态稳定评估的玩具研究', abstractZh: '本文研究暂态稳定评估（TSA）。', method: '深度学习',
       keywordsZh: ['暂态稳定评估', '深度学习'], lang: 'en', saw: nImages,
       body: [{ type: 'h', text: 'I. Introduction', zh: '一、引言' }, { type: 'p', text: 'Transient stability matters ($x^2$).', zh: '暂态稳定很重要（$x^2$）。' }] };
-  } else if (/学术期刊信息助手/.test(sys)) {
-    reply = /电网技术/.test(input) ? { pku: '北大核心', ei: 'EI', cscd: 'CSCD', publisher: '国家电网公司', if: '' }
-      : { if: '3.1', jcr: 'Q1', cas: '工程技术2区', scie: 'SCIE', publisher: 'Example Press' };
+  } else if (/期刊信息查询助手/.test(sys)) {
+    if (!(args.includes('--tools') && args[args.indexOf('--tools') + 1] === 'WebSearch,WebFetch')) reply = { error: '没开联网工具' };
+    else if (/No Source Journal/.test(input)) reply = { if: '9.9', jcr: 'Q1', sources: [] };   // 没有来源：不该被采用
+    else reply = /电网技术/.test(input) ? { pku: '北大核心', ei: 'EI', cscd: 'CSCD', publisher: '国家电网公司', if: '', sources: [{ url: 'https://example.org/dwjs', title: '电网技术 期刊页', fields: ['pku', 'ei'] }] }
+      : { if: '3.1', ifYear: '2024', jcr: 'Q1', cas: '工程技术2区', scie: 'SCIE', publisher: 'Example Press', sources: [{ url: 'https://example.org/joe', title: 'Journal of Examples', fields: ['if', 'jcr'] }] };
   } else if (/整理文献库/.test(sys)) {
     reply = { project: /stability assessment/i.test(input) ? 2 : 0, reason: '假 AI：按关键词' };
   } else if (/你是校对/.test(sys)) {

@@ -63,7 +63,10 @@ test('AI 流程：术语表 → 翻译 → 校对 → 页面', async () => {
   assert.equal(front.frontState, 'done');
   assert.match(front.frontBy, /看了首页截图/, 'Claude Code 应收到首页截图');
   assert.equal(front.metrics && front.metrics.jcr, 'Q1', '应查到期刊信息');
-  assert.ok(front.metrics.ai, '没有 easyScholar Key 时期刊信息标为 AI 参考');
+  assert.ok(front.metrics.web && front.metrics.sources.length, '没有 easyScholar Key 时联网查期刊信息，并带来源');
+  assert.equal(front.metrics.cas, '中科院工程技术2区');
+  const { aiJournalInfo } = require('../app/lib/frontpage');
+  assert.equal(await aiJournalInfo(ai, 'No Source Journal'), null, '没有来源网页的结果不采用');
   const done = await pipeline.generate(paper.id, { engine: 'ai' });
   assert.equal(done.status, 'ready');
   assert.deepEqual(done.aiInfo.providers, ['Claude Code']);

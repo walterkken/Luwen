@@ -50,8 +50,9 @@ process.stdin.on('end', () => {
     }
     const delay = +process.env.SHOWCASE_FRONT_DELAY || 0;
     if (delay) { const r = reply; reply = null; return setTimeout(() => out(r), delay); }
-  } else if (/学术期刊信息助手/.test(sys)) {
-    reply = { if: '4.2', jcr: 'Q1', cas: '教育学2区', scie: 'SCIE', ssci: 'SSCI', publisher: 'Demo Academic Press（虚构）' };
+  } else if (/期刊信息查询助手/.test(sys)) {
+    reply = { if: '4.2', ifYear: '2024', jcr: 'Q1', cas: '中科院2区', scie: 'SCIE', ssci: 'SSCI', publisher: 'Demo Academic Press（虚构）',
+      sources: [{ url: 'https://example.org/demo-journal', title: 'Journal of Demonstration Science（虚构）', fields: ['if', 'jcr', 'cas'] }] };
   } else if (/整理文献库/.test(sys)) reply = { project: 1, reason: '研究的是怎么读论文' };
   else if (/你是校对/.test(sys)) reply = { fixed: [] };
   else if (input.trim().startsWith('[')) reply = { zh: JSON.parse(input).map(zhOf) };

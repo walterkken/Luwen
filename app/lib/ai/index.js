@@ -79,10 +79,10 @@ class AiHub {
     return (this.limiters[id] = this.limiters[id] || new Limiter(n));
   }
 
-  async runCli(t, { system, prompt, model, timeoutMs, images }) {
+  async runCli(t, { system, prompt, model, timeoutMs, images, web }) {
     const info = this.status.tools.find(x => x.id === t.id);
     fs.mkdirSync(this.workDir, { recursive: true });
-    const job = t.build({ system, prompt, model, tmp: this.workDir, images: t.vision ? images : null });
+    const job = t.build({ system, prompt, model, tmp: this.workDir, images: t.vision ? images : null, web: !!(web && t.web) });
     const PATH = await shellPath();
     const t0 = Date.now();
     const stdout = await new Promise((resolve, reject) => {
@@ -140,7 +140,12 @@ class AiHub {
    */
   async complete(opts) {
     if (!this.status) await this.detect();
-    const order = opts.provider ? this.pickOrder(opts.provider) : this.pickOrder();
+    let order = opts.provider ? this.pickOrder(opts.provider) : this.pickOrder();
+    // 需要联网搜索的任务只交给能联网的工具（Claude Code、Codex）
+    if (opts.web) {
+      order = order.filter(id => byId(id).web);
+      if (!order.length) throw new Error('需要联网搜索，但没检测到可用的 Claude Code 或 Codex');
+    }
     if (!order.length) throw new Error('没检测到可用的 AI 工具。请安装并登录 Claude Code / Codex / Gemini CLI 之一，或在设置里填一个 API Key，或打开 Ollama。');
     const errors = [];
     for (const id of order.slice(0, opts.noFallback ? 1 : 3)) {

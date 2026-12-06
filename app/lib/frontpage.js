@@ -74,31 +74,48 @@ async function aiFrontMeta(ai, front, { provider, figures, images } = {}) {
   };
 }
 
-// ---------------------------------------------------------------- 期刊信息
-const JOURNAL_SYSTEM = '你是学术期刊信息助手。根据你对期刊的了解给出它的收录与分区信息。不确定的字段留空，不要猜；只输出 JSON。';
-const JOURNAL_KEYS = ['if', 'jcr', 'cas', 'top', 'scie', 'ei', 'ssci', 'ccf', 'pku', 'cscd', 'cssci'];
+// ---------------------------------------------------------------- 期刊信息（联网查）
+const JOURNAL_SYSTEM = '你是学术期刊信息查询助手。必须用网页搜索查到期刊的收录与分区信息，每一项都要有查到的网页作依据；' +
+  '查不到、或网页之间说法冲突又无法确认的字段留空，绝不凭记忆或推测填写。只输出 JSON。';
+const JOURNAL_KEYS = ['if', 'ifYear', 'jcr', 'cas', 'top', 'scie', 'ei', 'ssci', 'ccf', 'pku', 'cscd', 'cssci'];
 
-/** 没有 easyScholar Key 时，让 AI 凭知识给出期刊信息（标明“AI 参考”，可在编辑信息里改，或填 Key 后用 easyScholar 覆盖） */
-async function aiJournalInfo(ai, journal, { lang, provider } = {}) {
+/**
+ * 没有 easyScholar Key 时，让能联网的本机 AI（Claude Code / Codex，只开网页搜索工具）搜索期刊信息。
+ * 每个字段都要有来源网页；没有来源的整份结果不用。查不到返回 null（界面上就不显示）。
+ */
+async function aiJournalInfo(ai, journal, { lang, provider, issn } = {}) {
   if (!ai || !ai.pickOrder().length || !journal) return null;
   const r = await ai.completeJson({
-    label: '期刊信息', system: JOURNAL_SYSTEM, provider, timeoutMs: 120000,
-    prompt: `期刊/会议：${journal}${lang === 'zh' ? '（中文期刊）' : ''}\n` +
-      '输出 JSON：{"if": "最近一年影响因子（数字）", "jcr": "JCR 分区 Q1–Q4", "cas": "中科院分区，如 工程技术1区", "top": "中科院 Top 期刊写 Top，否则留空", ' +
+    label: '期刊信息（联网）', system: JOURNAL_SYSTEM, provider, web: true, timeoutMs: 300000,
+    prompt: `用网页搜索查这本期刊/会议的信息：${journal}${issn ? `（ISSN ${issn}）` : ''}${lang === 'zh' ? '（中文期刊）' : ''}\n` +
+      '可参考：Clarivate JCR / Web of Science Master Journal List、中科院文献情报中心期刊分区表、Elsevier/IEEE/Springer 等出版社期刊主页、LetPub、easyScholar、知网/万方期刊页、北大核心目录、CSCD 来源期刊目录、CCF 推荐目录。\n' +
+      '只填你在网页上确认过的值，查不到就留空：\n' +
+      '{"if": "最近一年 JCR 影响因子（数字）", "ifYear": "这个影响因子对应的 JCR 年份，如 2024", "jcr": "JCR 分区 Q1–Q4", ' +
+      '"cas": "中科院分区，写成 中科院1区 这样", "top": "中科院 Top 期刊写 Top，否则留空", ' +
       '"scie": "SCIE 收录写 SCIE", "ei": "EI 收录写 EI", "ssci": "SSCI 收录写 SSCI", "ccf": "CCF 推荐等级 A/B/C", ' +
       '"pku": "北大核心写 北大核心", "cscd": "CSCD 写 CSCD", "cssci": "CSSCI 写 CSSCI", ' +
-      '"publisher": "出版社/主办单位", "issn": "ISSN", "intro": "一句话介绍这本期刊（中文，30 字以内）"}',
+      '"publisher": "出版社/主办单位", "issn": "ISSN", ' +
+      '"sources": [{"url": "查到信息的网页地址", "title": "网页标题", "fields": ["这个网页支持的字段，如 if、jcr"]}]}',
   });
   const d = r.data || {};
+  const sources = (Array.isArray(d.sources) ? d.sources : [])
+    .map(x => ({ url: str(x && x.url), title: str(x && x.title).slice(0, 80), fields: arr(x && x.fields) }))
+    .filter(x => /^https?:\/\//.test(x.url)).slice(0, 8);
+  if (!sources.length) return null;   // 没有来源 = 没查到，不显示
   const m = {};
-  for (const k of JOURNAL_KEYS) { const v = str(d[k]); if (v && !/^(无|否|没有|不确定|unknown|n\/?a|none|-)$/i.test(v)) m[k] = v; }
+  for (const k of JOURNAL_KEYS) { const v = str(d[k]); if (v && !/^(无|否|没有|不确定|未知|unknown|n\/?a|none|-)$/i.test(v)) m[k] = v; }
   if (m.if && !/^\d+(\.\d+)?$/.test(m.if)) delete m.if;
+  if (m.ifYear && !/^(19|20)\d{2}$/.test(m.ifYear)) delete m.ifYear;
   if (m.jcr && !/^Q[1-4]$/i.test(m.jcr)) delete m.jcr;
   if (m.top && !/top/i.test(m.top)) delete m.top;
   if (m.top) m.top = 'Top';
-  ['publisher', 'issn', 'intro'].forEach(k => { const v = str(d[k]); if (v) m[k] = v.slice(0, 80); });
-  m.source = 'AI 参考：' + r.providerName;
-  m.ai = true;
+  if (m.cas && !/^中科院/.test(m.cas)) m.cas = '中科院' + m.cas.replace(/^(中国科学院|中科院)?/, '');
+  if (!Object.keys(m).length) return null;
+  ['publisher', 'issn'].forEach(k => { const v = str(d[k]); if (v) m[k] = v.slice(0, 80); });
+  m.source = '联网查询：' + r.providerName;
+  m.sources = sources;
+  m.web = true;
+  m.at = Date.now();
   return m;
 }
 
@@ -111,17 +128,25 @@ function eqHtml(tex) {
   return `<div class="eq" data-tex="${esc(tex)}" title="点一下复制 LaTeX">${ml || `<code>${esc(tex)}</code>`}</div>`;
 }
 
-function metricsLine(m) {
+function metricsLine(m, year) {
   if (!m) return '';
   const b = [];
-  if (m.cas) b.push(`中科院 ${m.cas}${m.top ? ' Top' : ''}`);
-  if (m.jcr) b.push(`JCR ${m.jcr}`);
-  if (m.if) b.push(`IF ${m.if}`);
-  ['scie', 'ei', 'ssci', 'pku', 'cscd', 'cssci'].forEach(k => { if (m[k]) b.push({ scie: 'SCIE', ei: 'EI', ssci: 'SSCI', pku: '北大核心', cscd: 'CSCD', cssci: 'CSSCI' }[k]); });
-  if (m.ccf) b.push(`CCF ${m.ccf}`);
-  if (!b.length && !m.publisher) return '';
-  return `<div class="jr">${b.map(x => `<span>${esc(x)}</span>`).join('')}${m.publisher ? `<em>${esc(m.publisher)}</em>` : ''}` +
-    `${m.source ? `<small>${esc(m.source)}${m.ai ? '，仅供参考' : ''}</small>` : ''}</div>`;
+  if (m.if) b.push(['if', 'IF ' + m.if]);
+  if (m.scie) b.push(['', 'SCIE']);
+  if (m.ssci) b.push(['', 'SSCI']);
+  if (m.jcr) b.push(['', String(m.jcr).toUpperCase()]);
+  if (m.cas) b.push(['', m.cas]);
+  if (m.top) b.push(['', 'Top']);
+  if (m.ei) b.push(['', 'EI']);
+  if (m.pku) b.push(['', '北大核心']);
+  if (m.cscd) b.push(['', 'CSCD']);
+  if (m.cssci) b.push(['', 'CSSCI']);
+  if (m.ccf) b.push(['ccf', 'CCF ' + String(m.ccf).replace(/^CCF\s*/i, '')]);
+  if (!b.length) return '';
+  if (year) b.push(['year', year]);
+  const src = (m.sources || []).map((x, i) => `<a href="${esc(x.url)}" target="_blank" rel="noopener" title="${esc(x.title || x.url)}">${i + 1}</a>`).join(' ');
+  return `<div class="jr">${b.map(([k, t]) => `<span class="${k}">${esc(t)}</span>`).join('')}` +
+    `${m.source ? `<small>${esc(m.source)}${m.ifYear ? `，影响因子为 ${esc(m.ifYear)} 年 JCR` : ''}${src ? ` · 来源 ${src}` : ''}</small>` : ''}</div>`;
 }
 
 /** 首页 HTML（单文件，可直接用浏览器打开）。page：AI 解析出的首页正文 { body }，没有就只出题录和摘要。 */
@@ -140,8 +165,8 @@ main{max-width:760px;margin:40px auto 60px;padding:0 28px}
 h1{font:600 26px/1.35 "New York",Lora,Georgia,"Songti SC",serif;margin:0 0 8px}
 .sub{font-size:19px;color:#3a3a3c;margin:0 0 14px}
 .meta{color:#6e6e73;font-size:14px;line-height:1.7}.meta a{color:#0A60C8}
-.jr{margin:10px 0 0;font-size:12.5px;color:#6e6e73}.jr span{display:inline-block;border:1px solid #d9d5cc;border-radius:6px;padding:0 7px;margin:0 6px 6px 0;color:#3a3a3c;background:#fff}
-.jr em{font-style:normal;margin-right:8px}.jr small{color:#a1a1a6}
+.jr{margin:12px 0 0;font-size:12.5px;color:#6e6e73}.jr span{display:inline-block;font:600 11.5px/1 -apple-system,sans-serif;color:#fff;background:#2e7d32;border-radius:4px;padding:4px 6px;margin:0 4px 6px 0}
+.jr span.if{background:#c8174f}.jr span.year{background:#9c27b0}.jr span.ccf{background:#0b7285}.jr small{color:#a1a1a6;margin-left:4px}.jr small a{color:#0A60C8}
 h2{font-size:13px;letter-spacing:.06em;color:#6e6e73;margin:30px 0 8px;font-weight:600}
 h3{font:600 18px/1.4 "New York",Lora,Georgia,"Songti SC",serif;margin:28px 0 10px}h3 span{display:block;font:500 15px/1.5 -apple-system,"PingFang SC",sans-serif;color:#555;margin-top:2px}
 .u{margin:0 0 16px}.o{font-family:"New York",Lora,Georgia,serif;font-size:16.5px;text-align:justify;hyphens:auto}.o.cn{font-family:-apple-system,"PingFang SC","Noto Sans SC",sans-serif;font-size:16px;text-indent:2em}
@@ -155,8 +180,8 @@ h3{font:600 18px/1.4 "New York",Lora,Georgia,"Songti SC",serif;margin:28px 0 10p
 #copied{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#1d1d1f;color:#fff;border-radius:8px;padding:6px 12px;font-size:13px;display:none}
 </style></head><body><main>
 <h1>${esc(p.title)}</h1>${!zh && p.titleZh ? `<p class="sub">${esc(p.titleZh)}</p>` : ''}
-<div class="meta">${esc((p.authors || []).join(zh ? '，' : ', '))}${(p.affiliations || []).length ? `<br>${esc(p.affiliations.join(zh ? '；' : '; '))}` : ''}${p.school ? `<br>${esc(p.school)}（学位论文）` : ''}${src ? `<br>${esc(src)}` : ''}${p.doi ? `<br>DOI: <a href="https://doi.org/${esc(p.doi)}">${esc(p.doi)}</a>` : ''}</div>
-${metricsLine(p.metrics)}
+<div class="meta">${esc((p.authors || []).join(zh ? '，' : ', '))}${(p.affiliations || []).length ? `<br>${esc(p.affiliations.join(zh ? '；' : '; '))}` : ''}${p.school ? `<br>${esc(p.school)}（学位论文）` : ''}${src ? `<br>${esc(src)}` : ''}${p.doi ? `<br>DOI: <a href="https://doi.org/${esc(p.doi)}" target="_blank" rel="noopener">${esc(p.doi)}</a>` : ''}</div>
+${metricsLine(p.metrics, p.year)}
 ${p.abstract ? (zh ? `<h2>摘要</h2><div class="o cn">${rich(p.abstract)}</div>` : `<h2>ABSTRACT · 摘要</h2>${pair(rich(p.abstract), p.abstractZh ? rich(p.abstractZh) : '')}`) : ''}
 ${(p.keywords || []).length ? `<h2>${zh ? '关键词' : 'KEYWORDS · 关键词'}</h2><div class="kw">${p.keywords.map(k => `<span>${esc(k)}</span>`).join('')}</div>${!zh && (p.keywordsZh || []).length ? `<div class="kw zh">${p.keywordsZh.map(k => `<span>${esc(k)}</span>`).join('')}</div>` : ''}` : ''}
 ${zh && p.fund ? `<div class="fund">基金项目：${esc(p.fund)}</div>` : ''}

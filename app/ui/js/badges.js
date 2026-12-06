@@ -14,6 +14,9 @@ export function badgeList(p) {
   if (m.cas) out.push(['', m.cas]);
   if (m.top) out.push(['', m.top === true ? 'Top' : m.top]);
   if (m.ei) out.push(['', 'EI']);
+  if (m.pku) out.push(['', '北大核心']);
+  if (m.cscd) out.push(['', 'CSCD']);
+  if (m.cssci) out.push(['', 'CSSCI']);
   if (m.ccf) out.push(['ccf', 'CCF ' + String(m.ccf).replace(/^CCF\s*/i, '')]);
   (m.extra || []).forEach(x => out.push(['gray', x]));
   if (isConf && !m.if) out.push(['gray', '会议']);
