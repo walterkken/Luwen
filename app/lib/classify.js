@@ -36,7 +36,8 @@ function profiles(library, excludeId) {
 }
 
 function byKeywords(paper, profs) {
-  const me = bag([paper.title, paper.title, paper.titleZh, (paper.abstract || '').slice(0, 1500)]);
+  const kw = [...(paper.keywords || []), ...(paper.keywordsZh || [])].join(' ');
+  const me = bag([paper.title, paper.title, paper.titleZh, paper.titleZh, kw, kw, paper.method || '', (paper.abstract || '').slice(0, 1500), (paper.abstractZh || '').slice(0, 800)]);
   const scored = profs.map(p => ({ id: p.id, name: p.name, score: cosine(me, p.bag) })).sort((a, b) => b.score - a.score);
   const best = scored[0];
   // 太不像、或前两名几乎一样 → 不硬分
@@ -52,7 +53,9 @@ async function byAi(ai, paper, profs) {
   const r = await ai.completeJson({
     label: '归类',
     system: '你帮研究生整理文献库。文献库分“领域 → 课题 → 论文”三层。先判断新论文属于哪个领域，再在该领域里根据课题名和课题里已有的论文判断属于哪个课题。只输出 JSON。',
-    prompt: `课题：\n${list}\n\n新论文：\n标题：${paper.title}\n摘要：${(paper.abstract || '').slice(0, 1500)}\n\n` +
+    prompt: `课题：\n${list}\n\n新论文（AI 解析首页得到的信息）：\n标题：${paper.title}${paper.titleZh ? `（${paper.titleZh}）` : ''}\n` +
+      `${paper.journal ? `期刊：${paper.journal}\n` : ''}${(paper.keywords || []).length ? `关键词：${paper.keywords.join('；')}\n` : ''}${paper.method ? `方法类别：${paper.method}\n` : ''}` +
+      `摘要：${(paper.abstract || '').slice(0, 1500)}\n\n` +
       `输出 {"area": "领域名，都不合适填空字符串", "project": 课题编号（1–${profs.length}），领域对了但没有合适的课题、或都不合适填 0, "reason": "一句话理由"}`,
     timeoutMs: 120000,
   });

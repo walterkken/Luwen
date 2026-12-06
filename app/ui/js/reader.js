@@ -119,7 +119,7 @@ export function renderReader(view) {
     // 导入时只读了首页：AI 解析期间先显示首页原图；解析好后显示整理成 HTML 的首页（英文附中文意译），要全文再点“AI 翻译全文”
     const parsing = p.frontState === 'parsing';
     const v2 = p.frontV >= 2 && !parsing;
-    const fkey = ['front', id, p.frontState, p.frontMsg, p.status, !!job, p.frontBy, p.titleZh, JSON.stringify(p.metrics || null), p.folder].join('|');
+    const fkey = ['front', id, (p.projects || []).join(','), p.frontState, p.frontMsg, p.status, !!job, p.frontBy, p.titleZh, JSON.stringify(p.metrics || null), p.folder].join('|');
     if (cur.fkey === fkey && view.querySelector('.gen-panel.front')) return;
     const src = [p.journal, p.year, p.volume && `Vol. ${p.volume}`, p.pages].filter(Boolean).join(' · ');
     const act = `<div class="fp-act">
@@ -127,7 +127,10 @@ export function renderReader(view) {
         ? `<div class="muted" id="gMsg">${esc(job ? job.message : '生成中…')}</div><div class="prog"><i id="gBar" style="width:${job ? Math.max(0, job.pct) : 3}%"></i></div>`
         : `${p.status === 'error' ? `<p class="err">上次翻译失败：${esc(p.error || '')}</p>` : (p.lang === 'zh' ? '<p class="muted">中文论文：下面是 AI 整理好的首页。要读全文时点下面按钮把全文解析成阅读版（正文、图表、公式），不用翻译。</p>' : '<p class="muted">下面是 AI 整理好的首页（英文段下接中文意译）。需要全文时点“AI 翻译全文”：解析全文 → 术语表 → 翻译 → 校对 → 中英切换版，有进度条，做完直接显示。</p>')}<div class="row">${engineOptions(p)}</div>`}
       </div>`;
-    const label = `<div class="fp-label">首页${p.lang === 'zh' ? ' · 中文论文' : ' · 英文论文'}${p.frontBy && !parsing ? ` · ${esc(p.frontBy)}` : ''}
+    const prj = (state.lib.projects || []).find(x => (p.projects || [])[0] === x.id);
+    const area = prj && (state.lib.areas || []).find(a => a.id === prj.areaId);
+    const where = parsing ? '' : prj ? ` · 归在 ${esc((area ? area.name + ' › ' : '') + prj.name)}${p.classified && p.classified.method ? `（${p.classified.method === 'ai' ? 'AI 判断' : '关键词'}）` : ''}` : p.classified ? ' · 没找到合适的课题，放在“其他”' : '';
+    const label = `<div class="fp-label">首页${p.lang === 'zh' ? ' · 中文论文' : ' · 英文论文'}${p.frontBy && !parsing ? ` · ${esc(p.frontBy)}` : ''}${where}
       ${!parsing && !job && p.status !== 'generating' ? ` · <a href="#" id="fpRe">${v2 ? '重新解析首页' : '用 AI 整理首页'}</a>` : ''} · <a href="#" id="fpPdf">打开原文 PDF</a></div>`;
     if (parsing) {
       view.innerHTML = `<div class="gen-panel front wide">${label}
