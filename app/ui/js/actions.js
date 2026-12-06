@@ -19,7 +19,8 @@ export async function importPaths(paths, projectId, extra = {}) {
   paths = (paths || []).filter(p => /\.pdf$/i.test(p));
   if (!paths.length) return;
   toast(`开始导入 ${paths.length} 篇 PDF…`, { key: 'import', pct: 1 });
-  const res = await api.importPdfs(paths, { projectId, ...extra });
+  // 只导入一篇时：放进库后马上打开，看着 AI 解析首页
+  const res = await api.importPdfs(paths, { projectId, open: paths.length === 1, ...extra });
   const ok = res.filter(r => r.paper && !r.duplicate).length;
   const dup = res.filter(r => r.duplicate).length;
   const bad = res.filter(r => r.error);

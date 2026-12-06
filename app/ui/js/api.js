@@ -17,7 +17,7 @@ function httpApi() {
     (listeners[event] || []).forEach(cb => cb(payload));
   };
   return {
-    ...['state', 'importPdfs', 'updatePaper', 'removePaper', 'generate', 'readHtml', 'readExtract', 'openPdf',
+    ...['state', 'importPdfs', 'updatePaper', 'removePaper', 'generate', 'readHtml', 'readExtract', 'reparseFront', 'openPdf',
       'openHtmlInBrowser', 'reveal', 'lookupMetrics', 'setJournalMetrics', 'addProject', 'renameProject',
       'removeProject', 'setTagColor', 'removeTag', 'setPaperTags', 'updateSettings', 'pythonStatus',
       'installPython', 'openExternal', 'aiStatus', 'aiDetect', 'aiTest', 'aiLogin', 'setProjectArea', 'addArea', 'renameArea', 'removeArea', 'readMarks', 'saveMarks', 'copyText', 'saveText', 'annotate', 'copyImage', 'formulaLatex'].reduce((o, n) => (o[n] = api[n], o), {}),

@@ -9,6 +9,7 @@
     front.json   {"meta": {title, authors, doi, arxiv, year, abstract, keywords, pages},
                   "text": "首页文字（按阅读顺序）", "thumb": "front.jpg"}
     front.jpg    首页缩略图（卡片封面先用它，生成全文后换成框架图）
+    front-hi.jpg 首页高清图（给 AI 看版面，解析期间界面先显示它）
 """
 import json
 import os
@@ -85,10 +86,13 @@ def main(pdf, outdir):
     zoom = 900 / max(page.rect.width, 1)
     pix = page.get_pixmap(matrix=fitz.Matrix(zoom, zoom), alpha=False)
     pix.save(os.path.join(outdir, 'front.jpg'), jpg_quality=X.JPG_Q) if hasattr(pix, 'save') else None
+    # 高清版：导入时给 AI 看（小字也认得清），解析期间界面上也先显示它
+    zoom = 1500 / max(page.rect.width, 1)
+    page.get_pixmap(matrix=fitz.Matrix(zoom, zoom), alpha=False).save(os.path.join(outdir, 'front-hi.jpg'), jpg_quality=85)
     meta = {'title': title, 'authors': X.AUTHORS[:], 'doi': doi, 'arxiv': arxiv, 'year': find_year(text),
             'abstract': find_abstract(text), 'keywords': find_keywords(text), 'pages': len(doc),
             'lang': 'zh' if len(re.findall(r'[\u4e00-\u9fff]', text)) > 0.3 * max(1, len(re.findall(r'[A-Za-z\u4e00-\u9fff]', text))) else 'en'}
-    res = {'meta': meta, 'text': text[:12000], 'thumb': 'front.jpg'}
+    res = {'meta': meta, 'text': text[:12000], 'thumb': 'front.jpg', 'page': 'front-hi.jpg'}
     with open(os.path.join(outdir, 'front.json'), 'w', encoding='utf-8') as f:
         json.dump(res, f, ensure_ascii=False, indent=1)
     return res

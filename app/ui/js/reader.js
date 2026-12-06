@@ -116,24 +116,52 @@ export function renderReader(view) {
   if (!p) { view.innerHTML = '<div class="empty-state">文献不存在</div>'; cur = { id: null }; return; }
   const job = state.jobs[id];
   if (p.status !== 'ready' || (job && !p.html)) {
-    cur = { id: null };
-    // 导入时只扫了首页：这里展示首页题录 + 中英摘要，要全文再点“AI 翻译全文”
+    // 导入时只读了首页：AI 解析期间先显示首页原图；解析好后显示整理成 HTML 的首页（英文附中文意译），要全文再点“AI 翻译全文”
+    const parsing = p.frontState === 'parsing';
+    const v2 = p.frontV >= 2 && !parsing;
+    const fkey = ['front', id, p.frontState, p.frontMsg, p.status, !!job, p.frontBy, p.titleZh, JSON.stringify(p.metrics || null), p.folder].join('|');
+    if (cur.fkey === fkey && view.querySelector('.gen-panel.front')) return;
     const src = [p.journal, p.year, p.volume && `Vol. ${p.volume}`, p.pages].filter(Boolean).join(' · ');
-    view.innerHTML = `<div class="gen-panel front">
-      <div class="fp-label">首页题录${p.lang === 'zh' ? ' · 中文论文' : ''}${p.frontBy ? ` · ${esc(p.frontBy)}` : ''}</div>
-      <h2>${esc(p.title)}</h2><div class="zh">${esc(p.lang === 'zh' ? (p.titleEn || '') : (p.titleZh || ''))}</div>
-      <div class="fp-meta">${esc((p.authors || []).join(p.lang === 'zh' ? '，' : ', '))}${(p.affiliations || []).length ? `<br><span class="muted">${esc(p.affiliations.join('；'))}</span>` : ''}${p.school ? `<br>${esc(p.school)}（学位论文）` : ''}${src ? `<br>${esc(src)}` : ''}${p.doi ? `<br>DOI ${esc(p.doi)}` : ''}</div>
-      <div class="fp-act">
+    const act = `<div class="fp-act">
       ${job || p.status === 'generating'
         ? `<div class="muted" id="gMsg">${esc(job ? job.message : '生成中…')}</div><div class="prog"><i id="gBar" style="width:${job ? Math.max(0, job.pct) : 3}%"></i></div>`
-        : `${p.status === 'error' ? `<p class="err">上次翻译失败：${esc(p.error || '')}</p>` : (p.lang === 'zh' ? '<p class="muted">中文论文：现在只有首页信息。点下面按钮把全文解析成阅读版（正文、图表、公式），不用翻译，也不花 AI 用量。</p>' : '<p class="muted">现在只有首页信息。需要全文时点“AI 翻译全文”，本机 AI 按固定流程来做：解析全文 → 术语表 → 翻译 → 校对 → 中英切换版，有进度条，做完直接显示。</p>')}<div class="row">${engineOptions(p)}</div>`}
-      </div>
+        : `${p.status === 'error' ? `<p class="err">上次翻译失败：${esc(p.error || '')}</p>` : (p.lang === 'zh' ? '<p class="muted">中文论文：下面是 AI 整理好的首页。要读全文时点下面按钮把全文解析成阅读版（正文、图表、公式），不用翻译。</p>' : '<p class="muted">下面是 AI 整理好的首页（英文段下接中文意译）。需要全文时点“AI 翻译全文”：解析全文 → 术语表 → 翻译 → 校对 → 中英切换版，有进度条，做完直接显示。</p>')}<div class="row">${engineOptions(p)}</div>`}
+      </div>`;
+    const label = `<div class="fp-label">首页${p.lang === 'zh' ? ' · 中文论文' : ' · 英文论文'}${p.frontBy && !parsing ? ` · ${esc(p.frontBy)}` : ''}
+      ${!parsing && !job && p.status !== 'generating' ? ` · <a href="#" id="fpRe">${v2 ? '重新解析首页' : '用 AI 整理首页'}</a>` : ''} · <a href="#" id="fpPdf">打开原文 PDF</a></div>`;
+    if (parsing) {
+      view.innerHTML = `<div class="gen-panel front wide">${label}
+        <div class="fp-wait"><span class="spin"></span><b>AI 正在解析首页</b><span class="muted" id="fpMsg">${esc(p.frontMsg || '')}</span></div>
+        <div class="fp-page"><img src="${api.fileUrl(p.folder, p.frontImg || p.cover || 'front.jpg')}" alt="PDF 第一页"></div></div>`;
+    } else if (v2) {
+      view.innerHTML = `<div class="gen-panel front wide">${label}${act}
+        ${p.frontState === 'failed' ? `<p class="err" style="font-size:13px">AI 解析首页没成功${p.frontError ? '：' + esc(p.frontError.slice(0, 160)) : ''}。下面是规则识别的结果，可以点“重新解析首页”再试。</p>` : ''}
+        <iframe class="fp-frame" id="fpFrame" title="首页"></iframe></div>`;
+      const frame = view.querySelector('#fpFrame');
+      api.readHtml(id, 'front').then((html) => {
+        frame.srcdoc = html;
+        frame.onload = () => { try { const d = frame.contentDocument; frame.style.height = d.documentElement.scrollHeight + 'px'; } catch (_) {} };
+      }).catch(() => { frame.remove(); });
+    } else {
+      view.innerHTML = `<div class="gen-panel front">${label}
+      <h2>${esc(p.title)}</h2><div class="zh">${esc(p.lang === 'zh' ? '' : (p.titleZh || ''))}</div>
+      <div class="fp-meta">${esc((p.authors || []).join(p.lang === 'zh' ? '，' : ', '))}${(p.affiliations || []).length ? `<br><span class="muted">${esc(p.affiliations.join('；'))}</span>` : ''}${p.school ? `<br>${esc(p.school)}（学位论文）` : ''}${src ? `<br>${esc(src)}` : ''}${p.doi ? `<br>DOI ${esc(p.doi)}` : ''}</div>
+      ${p.frontState === 'failed' ? `<p class="err" style="font-size:13px;margin-top:14px">AI 解析首页没成功${p.frontError ? '：' + esc(p.frontError.slice(0, 160)) : ''}。可以点上面的“用 AI 整理首页”再试。</p>` : ''}
+      ${act}
       ${p.abstractZh || (p.lang === 'zh' && p.abstract) ? `<div class="fp-h">摘要</div><div class="fp-zh">${esc(p.abstractZh || p.abstract)}</div>` : ''}
-      ${p.lang === 'zh' ? (p.abstractEn ? `<div class="fp-h">Abstract</div><div class="fp-en">${esc(p.abstractEn)}</div>` : '') : p.abstract ? `<div class="fp-h">Abstract</div><div class="fp-en">${esc(p.abstract)}</div>` : ''}
+      ${p.lang === 'zh' ? '' : p.abstract ? `<div class="fp-h">Abstract</div><div class="fp-en">${esc(p.abstract)}</div>` : ''}
       ${(p.keywords || []).length ? `<div class="fp-h">关键词</div><div class="fp-kw">${p.keywords.map(k => `<span>${esc(k)}</span>`).join('')}</div>` : ''}
-      <p class="muted" style="margin-top:28px;font-size:12.5px">${p.nPara ? `${p.nPara} 段 · ${p.nFig || 0} 张图 · ${p.nTable || 0} 张表 · ` : ''}${p.nPages || '?'} 页 · <a href="#" id="fpPdf">打开原文 PDF</a></p></div>`;
+      <p class="muted" style="margin-top:28px;font-size:12.5px">${p.nPara ? `${p.nPara} 段 · ${p.nFig || 0} 张图 · ${p.nTable || 0} 张表 · ` : ''}${p.nPages || '?'} 页</p></div>`;
+    }
+    cur = { id: null, fkey };
     const pdfLink = view.querySelector('#fpPdf');
     if (pdfLink) pdfLink.onclick = (e) => { e.preventDefault(); api.openPdf(id); };
+    const re = view.querySelector('#fpRe');
+    if (re) re.onclick = (e) => {
+      e.preventDefault();
+      if (!aiActiveName()) { toast('没检测到可用的本机 AI 工具。到 设置 → AI 工具 检测或登录后再试。', { error: true }); return; }
+      api.reparseFront(id).catch(err => toast('AI 解析首页失败：' + err.message.slice(0, 160), { error: true }));
+    };
     view.querySelectorAll('[data-eng]').forEach(b => b.onclick = () => generate(id, { engine: b.dataset.eng }));
     return;
   }

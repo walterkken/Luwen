@@ -7,7 +7,7 @@ const call = (name) => async (...args) => {
   return r.data;
 };
 
-const names = ['state', 'pickPdfs', 'importPdfs', 'updatePaper', 'removePaper', 'generate', 'readHtml', 'readExtract',
+const names = ['state', 'pickPdfs', 'importPdfs', 'updatePaper', 'removePaper', 'generate', 'readHtml', 'readExtract', 'reparseFront',
   'openPdf', 'openHtmlInBrowser', 'reveal', 'exportHtml', 'lookupMetrics', 'setJournalMetrics',
   'addProject', 'renameProject', 'removeProject', 'setTagColor', 'removeTag', 'setPaperTags',
   'updateSettings', 'chooseLibraryDir', 'pythonStatus', 'installPython', 'openExternal',

@@ -24,6 +24,10 @@ let input = '';
 process.stdin.on('data', d => { input += d; });
 process.stdin.on('end', () => {
   const args = process.argv.slice(2);
+  if (args.includes('--input-format')) {   // 带首页截图的调用：取出文字部分
+    const msg = JSON.parse(input.trim().split('\n')[0]);
+    input = msg.message.content.filter(c => c.type === 'text').map(c => c.text).join('\n');
+  }
   const sys = args[args.indexOf('--system-prompt') + 1] || '';
   let reply;
   if (/术语表/.test(sys) && /统一术语/.test(sys)) reply = { terms: C.terms };
@@ -37,10 +41,23 @@ process.stdin.on('end', () => {
   else if (/题录整理/.test(sys)) {
     const m = C.meta;
     reply = { lang: 'en', title: m.title, titleZh: m.titleZh, authors: m.authors, affiliations: [m.affil], year: m.year, journal: m.journal, docType: 'journal',
-      doi: '', abstract: m.abstract, abstractZh: m.abstractZh, keywords: m.keywords, method: m.method };
+      doi: '', abstract: m.abstract, abstractZh: m.abstractZh, keywords: m.keywords, keywordsZh: m.keywordsZh || ['双语阅读', '眼动追踪', '机器翻译', '学术阅读'], method: m.method,
+      volume: '12', issue: '3', pages: '101-112', body: [] };
+    let sec = '';
+    for (const q of C.paras.slice(0, 3)) {
+      if (q.sec && q.sec !== sec) { reply.body.push({ type: 'h', text: q.sec, zh: q.secZh || '' }); sec = q.sec; }
+      reply.body.push({ type: 'p', text: q.en, zh: q.zh });
+    }
+    const delay = +process.env.SHOWCASE_FRONT_DELAY || 0;
+    if (delay) { const r = reply; reply = null; return setTimeout(() => out(r), delay); }
+  } else if (/学术期刊信息助手/.test(sys)) {
+    reply = { if: '4.2', jcr: 'Q1', cas: '教育学2区', scie: 'SCIE', ssci: 'SSCI', publisher: 'Demo Academic Press（虚构）' };
   } else if (/整理文献库/.test(sys)) reply = { project: 1, reason: '研究的是怎么读论文' };
   else if (/你是校对/.test(sys)) reply = { fixed: [] };
   else if (input.trim().startsWith('[')) reply = { zh: JSON.parse(input).map(zhOf) };
   else reply = { en: 'transient stability' };
-  process.stdout.write(JSON.stringify({ type: 'result', subtype: 'success', is_error: false, result: '```json\n' + JSON.stringify(reply) + '\n```' }));
+  out(reply);
 });
+function out(reply) {
+  process.stdout.write(JSON.stringify({ type: 'result', subtype: 'success', is_error: false, result: '```json\n' + JSON.stringify(reply) + '\n```' }));
+}

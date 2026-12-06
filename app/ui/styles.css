@@ -202,6 +202,16 @@ table.lib tr.sel:hover td { background: color-mix(in srgb, var(--accent) 13%, tr
 .gen-panel.front h2 { font: 600 25px/1.35 var(--serif, "New York", Lora, Georgia, serif); }
 .gen-panel.front .zh { font-size: 18px; margin-bottom: 12px; }
 .fp-label { font-size: 12px; color: var(--text-3); letter-spacing: .04em; margin-bottom: 10px; }
+.gen-panel.front.wide { max-width: 860px; margin-top: 4vh; }
+.fp-frame { display: block; width: 100%; min-height: 70vh; border: 1px solid var(--line-2); border-radius: 12px; margin-top: 14px; background: #FBFAF7; }
+.fp-wait { display: flex; align-items: center; gap: 10px; margin: 6px 0 14px; font-size: 14px; }
+.fp-wait .muted { font-size: 12.5px; }
+.fp-wait .spin { width: 16px; height: 16px; border: 2px solid var(--line); border-top-color: var(--accent); border-radius: 50%; animation: fpspin .8s linear infinite; }
+@keyframes fpspin { to { transform: rotate(360deg); } }
+.fp-page { position: relative; border-radius: 12px; overflow: hidden; border: 1px solid var(--line-2); background: #fff; }
+.fp-page img { display: block; width: 100%; height: auto; opacity: .9; }
+.fp-page::after { content: ""; position: absolute; left: 0; right: 0; height: 90px; top: -90px; background: linear-gradient(180deg, transparent, rgba(10,96,200,.12), transparent); animation: fpscan 2.4s ease-in-out infinite; }
+@keyframes fpscan { to { top: 100%; } }
 .fp-meta { color: var(--text-2); font-size: 13.5px; line-height: 1.6; }
 .fp-act { margin: 26px 0 8px; padding: 18px 20px; border-radius: 12px; background: var(--card); border: 1px solid var(--line-2); }
 .fp-act .row { justify-content: flex-start; }

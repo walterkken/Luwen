@@ -11,7 +11,7 @@ const { build, translationUnits } = require('./build-html');
 const workflow = require('./ai/workflow');
 const { classify } = require('./classify');
 const { pangu } = require('./translate');
-const { aiFrontMeta, buildFrontHtml } = require('./frontpage');
+const { aiFrontMeta, aiJournalInfo, buildFrontHtml } = require('./frontpage');
 const { annotate } = require('./annotate');
 const buildAnnotated = require('./build-annotated');
 
@@ -31,6 +31,8 @@ class Pipeline {
   constructor(ctx) {
     this.ctx = ctx;
     this.queue = Promise.resolve();
+    // 上次退出时还在解析首页的：标成失败，界面上可以重试
+    try { for (const p of ctx.library.list()) if (p.frontState === 'parsing') ctx.library.update(p.id, { frontState: 'failed', frontMsg: '' }); } catch (_) {}
   }
   get lib() { return this.ctx.library; }
   get set() { return this.ctx.settings; }
@@ -54,59 +56,84 @@ class Pipeline {
     fs.mkdirSync(dir, { recursive: true });
     const pdf = path.join(dir, 'paper.pdf');
     fs.copyFileSync(src, pdf);
-    this.progress(id, 'import', 5, '扫描首页：' + path.basename(src));
+    this.progress(id, 'import', 5, '读取首页：' + path.basename(src));
 
-    // ① 只扫首页（题目、作者、摘要所在页），不解析全文
+    // ① 只读首页：截图（给 AI 看、解析期间先显示）+ 文字。不解析全文
     let ex;
     try {
       ex = await python.frontPage(this.pythonPath(), pdf, dir);
     } catch (e) {
       fs.rmSync(dir, { recursive: true, force: true });
-      throw new Error('PDF 首页解析失败：' + e.message);
+      throw new Error('PDF 首页读取失败：' + e.message);
+    }
+    const m = ex.meta;
+    const dup0 = lib.findByDoi(m.doi);
+    if (dup0) {
+      fs.rmSync(dir, { recursive: true, force: true });
+      this.progress(id, 'import', 100, '已在库中：' + dup0.title);
+      return { duplicate: true, paper: dup0 };
     }
 
-    // ①b 本地抽图（不经过 AI，几秒钟）：挑出框架/结构图做卡片封面，顺便数出段落、图、表
+    // ② 先放进文献库：界面马上能看到首页原图和“AI 正在解析”，解析完再换成整理好的 HTML
+    const useAi = this.set.get('aiFrontPage') !== false && !!(this.ctx.ai && this.ctx.ai.pickOrder().length);
+    lib.add({
+      id, folder: tmpFolder, pdfName: path.basename(src), lang: m.lang === 'zh' ? 'zh' : 'en',
+      title: m.title || path.basename(src, '.pdf'), titleZh: '', titleEn: '', authors: m.authors || [], affiliations: [],
+      year: m.year || '', journal: '', journalShort: '', volume: '', issue: '', pages: '', doi: m.doi || '', type: '', school: '',
+      abstract: m.abstract || '', abstractEn: '', abstractZh: '', keywords: m.keywords || [], method: '',
+      cover: ex.thumb || '', frontImg: ex.page || ex.thumb || '', front: '',
+      frontState: useAi ? 'parsing' : 'rules', frontMsg: '', frontBy: '',
+      nPages: m.pages, tags: [], projects: opts.projectId ? [opts.projectId] : [],
+      status: 'new', html: '', engine: '', added: Date.now(), lastRead: 0, readPct: 0, metrics: null,
+    });
+    this.changed();
+    this.ctx.emit('front-start', { id, open: !!opts.open });
+    const setMsg = (msg, pct) => { lib.update(id, { frontMsg: msg }); this.changed(); this.progress(id, 'import', pct, (useAi && pct < 45 ? 'AI 正在解析首页：' : '') + msg); };
+
+    // ③ 本地抽图（不经过 AI，几秒钟）：挑出框架/结构图做卡片封面，顺便数出段落、图、表
     let full = null;
     try {
-      this.progress(id, 'import', 15, '抽取论文主图');
+      setMsg(useAi ? '先抽取论文里的图' : '抽取论文主图', 12);
       full = await python.extract(this.pythonPath(), pdf, dir);
     } catch (_) { /* 抽不出图就先用首页缩略图 */ }
 
-    // ② 本机 AI 读首页：题录 + 中文标题/摘要（没有 AI 就只用规则抽的）
+    // ④ AI 解析首页：先判断中文/英文，再抽题录、整理首页正文（英文附中文意译）
     let am = null;
-    if (this.set.get('aiFrontPage') !== false) {
-      this.progress(id, 'import', 25, 'AI 读首页：题目、作者、期刊、摘要');
+    if (useAi) {
+      setMsg('判断中文还是英文、抽题录、整理正文' + (m.lang === 'zh' ? '' : '并翻译'), 25);
       const figures = full ? full.blocks.filter(b => b.type === 'fig' && b.caption).map(b => ({ n: b.n, caption: b.caption, file: b.file })) : [];
-      try { am = await aiFrontMeta(this.ctx.ai, ex, { figures }); } catch (e) {
-        this.progress(id, 'import', 35, 'AI 读首页没成功，改用规则识别：' + e.message.slice(0, 80));
+      const img = ex.page && path.join(dir, ex.page);
+      try {
+        am = await aiFrontMeta(this.ctx.ai, ex, { figures, images: img && fs.existsSync(img) ? [img] : null });
+      } catch (e) {
+        this.progress(id, 'import', 35, 'AI 解析首页没成功，改用规则识别：' + e.message.slice(0, 80));
+        lib.update(id, { frontError: e.message.slice(0, 300) });
       }
     }
-    const m = ex.meta;
     const pick = (...v) => v.find(x => x && (!Array.isArray(x) || x.length)) || '';
-    const zh = am ? am.lang === 'zh' : m.lang === 'zh';   // 中文文献：不翻译摘要，题名/作者以原文为准
+    const zh = am ? am.lang === 'zh' : m.lang === 'zh';   // 中文文献：不翻译，题名/作者以原文为准
 
-    // ③ 元数据：DOI → Crossref；没有 DOI 就按标题搜（Crossref 查到的为准）
-    this.progress(id, 'import', 45, '查询题录信息（Crossref）');
+    // ⑤ 元数据：DOI → Crossref；没有 DOI 就按标题搜（Crossref 查到的为准）
+    setMsg('查询题录信息（Crossref）', 45);
     let cr = null;
     const doi0 = pick(m.doi, am && am.doi);
     try {
-      // 中文文献按英文题名查（Crossref 没有中文题名索引），查不到也没关系
-      cr = doi0 ? await crossref.byDoi(doi0) : await crossref.byTitle(zh ? pick(am && am.titleEn) : pick(am && am.title, m.title));
+      // 中文文献按英文题名查（Crossref 没有中文题名索引），没有英文题名就只按 DOI
+      cr = doi0 ? await crossref.byDoi(doi0) : zh ? (am && am.titleEn ? await crossref.byTitle(am.titleEn) : null) : await crossref.byTitle(pick(am && am.title, m.title));
     } catch (_) { /* 离线也能导入 */ }
 
-    const dup = lib.findByDoi(pick(cr && cr.doi, doi0));
+    const dupDoi = pick(cr && cr.doi, doi0);
+    const dup = dupDoi && lib.list().find(q => q.id !== id && (q.doi || '').toLowerCase() === dupDoi.toLowerCase());
     if (dup) {
-      fs.rmSync(dir, { recursive: true, force: true });
+      lib.remove(id, true);
+      this.changed();
       this.progress(id, 'import', 100, '已在库中：' + dup.title);
       return { duplicate: true, paper: dup };
     }
 
     // 中文文献：Crossref 只补卷期页和 DOI，不覆盖中文题名、作者、刊名
     const C = zh ? {} : (cr || {});
-    const paper = {
-      id,
-      folder: tmpFolder,
-      pdfName: path.basename(src),
+    const patch = {
       lang: zh ? 'zh' : 'en',
       title: pick(C.title, am && am.title, m.title, path.basename(src, '.pdf')),
       titleZh: zh ? '' : (am && am.titleZh) || '',
@@ -116,49 +143,52 @@ class Pipeline {
       year: pick(C.year, am && am.year, m.year, cr && cr.year),
       journal: pick(C.journal, am && am.journal, cr && cr.journal),
       journalShort: (C.journalShort) || '',
-      volume: (cr && cr.volume) || '', issue: (cr && cr.issue) || '', pages: (cr && cr.pages) || '',
+      volume: pick(cr && cr.volume, am && am.volume), issue: pick(cr && cr.issue, am && am.issue), pages: pick(cr && cr.pages, am && am.pages),
       doi: pick(cr && cr.doi, doi0),
       type: (C.type) || (am && am.docType === 'thesis' ? 'thesis' : am && am.docType === 'conference' ? 'proceedings-article' : ''),
-      school: (am && am.school) || '',
+      school: (am && am.school) || '', fund: (am && am.fund) || '',
       abstract: pick(am && am.abstract, m.abstract, cr && cr.abstractCrossref),
-      abstractEn: zh ? (am && am.abstractEn) || '' : '',
+      abstractEn: '',
       abstractZh: zh ? pick(am && am.abstract, m.abstract) : (am && am.abstractZh) || '',
       keywords: pick(am && am.keywords, m.keywords) || [],
+      keywordsZh: (am && am.keywordsZh) || [],
       method: (am && am.method) || '',
       cover: ((am && am.coverFig && full && (full.blocks.find(b => b.type === 'fig' && String(b.n) === am.coverFig) || {}).file)) || (full && full.cover) || ex.thumb || '',
-      front: '',                 // 首页 HTML
-      frontBy: am ? `AI：${am.provider}` : '规则识别',
-      nPara: full ? full.meta.n_para : null, nFig: full ? full.meta.n_fig : null, nTable: full ? full.meta.n_table : null, nPages: m.pages,
+      frontBy: am ? `AI：${am.provider}${am.sawImage ? '，看了首页截图' : ''}` : '规则识别',
+      frontState: am ? 'done' : (useAi ? 'failed' : 'rules'), frontMsg: '', frontV: 2,
+      nPara: full ? full.meta.n_para : null, nFig: full ? full.meta.n_fig : null, nTable: full ? full.meta.n_table : null,
       tags: am && am.method ? [am.method] : [],   // AI 给的方法类别，作为卡片上的小标签
-      projects: opts.projectId ? [opts.projectId] : [],
-      status: 'new',            // new（只有首页）| generating | ready | error
-      html: '',                 // 全文中英版的文件名
-      engine: '',
-      added: Date.now(),
-      lastRead: 0,
-      readPct: 0,
-      metrics: null,
     };
 
     // 文件夹改成可读名字：2024_Cui_A Frequency Domain Approach…
-    const nice = safeName(`${paper.year || 'n.d.'}_${lastName(paper.authors[0]) || 'Unknown'}_${paper.title}`, 70);
+    const nice = safeName(`${patch.year || 'n.d.'}_${lastName(patch.authors[0]) || 'Unknown'}_${patch.title}`, 70);
     let folder = nice, k = 2;
     while (fs.existsSync(path.join(lib.dir, folder))) folder = `${nice}_${k++}`;
     fs.renameSync(dir, path.join(lib.dir, folder));
-    paper.folder = folder;
-
-    // 期刊指标：先看本地缓存，再查 easyScholar
-    paper.metrics = this.journalMetricsCached(paper);
-    lib.add(paper);
-    if (paper.tags.length) lib.setPaperTags(id, paper.tags);   // 新标签登记颜色
+    patch.folder = folder;
+    patch.metrics = this.journalMetricsCached(patch);
+    lib.update(id, patch);
+    if (am) { try { fs.writeFileSync(path.join(lib.dir, folder, 'front-ai.json'), JSON.stringify({ body: am.body, provider: am.provider }, null, 1)); } catch (_) {} }
+    if (patch.tags.length) lib.setPaperTags(id, patch.tags);   // 新标签登记颜色
     this.writeFront(id);
-    this.progress(id, 'import', 70, '已加入文献库');
+    this.changed();
+    this.progress(id, 'import', 60, am ? '首页已整理好' : '已加入文献库');
 
-    if (!paper.metrics && this.set.get('easyScholarKey') && paper.journal) {
-      try { await this.lookupMetrics(id); } catch (_) {}
+    // ⑥ 期刊信息：先看本地缓存，再查 easyScholar（填了 Key 时），都没有就让 AI 给参考信息
+    if (!patch.metrics && patch.journal) {
+      this.progress(id, 'import', 65, '查期刊信息：' + patch.journal);
+      try {
+        if (this.set.get('easyScholarKey')) await this.lookupMetrics(id);
+        else if (useAi) {
+          const jm = await aiJournalInfo(this.ctx.ai, patch.journal, { lang: patch.lang });
+          if (jm) this.applyMetrics(patch.journal, jm);
+        }
+        this.writeFront(id);
+        this.changed();
+      } catch (_) { /* 查不到不影响导入 */ }
     }
 
-    // 放进“文献夹”的 PDF：自动归到某个课题，归不了的留在“其他”（没有项目）
+    // ⑦ 放进“文献夹”的 PDF：自动归到某个课题，归不了的留在“其他”（没有项目）
     if (opts.autoClassify && !opts.projectId) {
       this.progress(id, 'import', 75, '自动归类');
       try {
@@ -170,30 +200,85 @@ class Pipeline {
       } catch (e) { this.progress(id, 'import', 78, '自动归类失败，放进“其他”：' + e.message.slice(0, 80)); }
     }
 
-    // 顺手翻译标题和摘要（卡片翻面要用）
-    if (!zh && !paper.titleZh && this.set.get('translateAbstractOnImport') && this.set.get('engine') !== 'none') {
+    // ⑧ AI 没解析成功时，用翻译引擎补译标题和摘要（卡片翻面要用）
+    const cur = lib.get(id);
+    if (!zh && !cur.titleZh && this.set.get('translateAbstractOnImport') && this.set.get('engine') !== 'none') {
       this.progress(id, 'import', 80, '翻译标题和摘要');
       try {
-        const [tz, az] = await translate([paper.title, paper.abstract || ' '], {
-          engine: this.set.get('engine'), settings: this.set.all(), context: paper.title, ai: this.ctx.ai,
+        const [tz, az] = await translate([cur.title, cur.abstract || ' '], {
+          engine: this.set.get('engine'), settings: this.set.all(), context: cur.title, ai: this.ctx.ai,
         });
-        lib.update(id, { titleZh: tz, abstractZh: paper.abstract ? az : '' });
+        lib.update(id, { titleZh: tz, abstractZh: cur.abstract ? az : '' });
         this.writeFront(id);
       } catch (e) {
         this.progress(id, 'import', 90, '摘要翻译失败（不影响导入）：' + e.message);
       }
     }
+    this.changed();
     this.progress(id, 'import', 100, '导入完成');
     return { paper: lib.get(id) };
   }
 
-  /** 写首页 HTML（front.html） */
+  changed() { if (this.ctx.changed) this.ctx.changed(); }
+
+  /** 写首页 HTML（front.html）：题录 + 摘要 + AI 整理的首页正文（front-ai.json） */
   writeFront(id) {
     const p = this.lib.get(id);
     try {
-      fs.writeFileSync(path.join(this.lib.paperDir(p), 'front.html'), buildFrontHtml(p));
+      let page = null;
+      try { page = JSON.parse(fs.readFileSync(path.join(this.lib.paperDir(p), 'front-ai.json'), 'utf8')); } catch (_) {}
+      fs.writeFileSync(path.join(this.lib.paperDir(p), 'front.html'), buildFrontHtml(p, page));
       if (p.front !== 'front.html') this.lib.update(id, { front: 'front.html' });
     } catch (_) { /* 写不了不影响导入 */ }
+  }
+
+  /** 期刊信息写进缓存，同一期刊的论文一起更新 */
+  applyMetrics(journal, m) {
+    this.lib.setJournal(journal, m);
+    for (const q of this.lib.list()) {
+      if (this.lib.journalKey(q.journal) === this.lib.journalKey(journal)) this.lib.update(q.id, { metrics: { ...m } });
+    }
+  }
+
+  /** 重新让 AI 解析首页（解析失败、或旧版导入的论文想要首页 HTML 时用） */
+  async reparseFront(id) {
+    const lib = this.lib;
+    let p = lib.get(id);
+    if (!p) throw new Error('文献不存在');
+    const dir = lib.paperDir(p);
+    const ex = await python.frontPage(this.pythonPath(), path.join(dir, 'paper.pdf'), dir);
+    lib.update(id, { frontState: 'parsing', frontMsg: '', frontImg: ex.page || ex.thumb || p.frontImg || '' });
+    this.changed();
+    try {
+      const img = ex.page && path.join(dir, ex.page);
+      const am = await aiFrontMeta(this.ctx.ai, ex, { images: img && fs.existsSync(img) ? [img] : null });
+      if (!am) throw new Error('没检测到可用的 AI 工具');
+      p = lib.get(id);
+      const zh = am.lang === 'zh';
+      const keep = (v, old) => (v && (!Array.isArray(v) || v.length) ? v : old);
+      lib.update(id, {
+        lang: am.lang,
+        titleZh: zh ? '' : keep(am.titleZh, p.titleZh), titleEn: zh ? keep(am.titleEn, p.titleEn) : '',
+        abstract: keep(p.abstract, am.abstract), abstractZh: zh ? keep(p.abstract, am.abstract) : keep(am.abstractZh, p.abstractZh),
+        keywords: keep(p.keywords, am.keywords), keywordsZh: am.keywordsZh || [],
+        affiliations: keep(am.affiliations, p.affiliations || []), fund: am.fund || p.fund || '',
+        journal: p.journal || am.journal, year: p.year || am.year,
+        volume: p.volume || am.volume, issue: p.issue || am.issue, pages: p.pages || am.pages,
+        frontBy: `AI：${am.provider}${am.sawImage ? '，看了首页截图' : ''}`, frontState: 'done', frontMsg: '', frontV: 2, frontError: '',
+      });
+      fs.writeFileSync(path.join(dir, 'front-ai.json'), JSON.stringify({ body: am.body, provider: am.provider }, null, 1));
+      p = lib.get(id);
+      if (!p.metrics && p.journal && !this.set.get('easyScholarKey')) {
+        try { const jm = await aiJournalInfo(this.ctx.ai, p.journal, { lang: p.lang }); if (jm) this.applyMetrics(p.journal, jm); } catch (_) {}
+      }
+    } catch (e) {
+      lib.update(id, { frontState: 'failed', frontMsg: '', frontError: e.message.slice(0, 300) });
+      this.changed();
+      throw e;
+    }
+    this.writeFront(id);
+    this.changed();
+    return lib.get(id);
   }
 
   journalMetricsCached(paper) {
@@ -204,11 +289,7 @@ class Pipeline {
   async lookupMetrics(id) {
     const p = this.lib.get(id);
     const m = await metrics.lookup(p.journal, this.set.get('easyScholarKey'));
-    this.lib.setJournal(p.journal, m);
-    // 同一期刊的其它论文一起更新
-    for (const q of this.lib.list()) {
-      if (this.lib.journalKey(q.journal) === this.lib.journalKey(p.journal)) this.lib.update(q.id, { metrics: { ...m } });
-    }
+    this.applyMetrics(p.journal, m);
     return m;
   }
 

@@ -32,6 +32,7 @@ export function bindListToolbar(tb) {
 
 function statusCell(p) {
   const job = state.jobs[p.id];
+  if (p.frontState === 'parsing') return `<span class="st st-run">AI 解析首页…</span><button class="linkbtn" data-open="${p.id}">查看</button>`;
   if (p.status === 'generating' || (job && job.stage !== 'annotate')) {
     const pct = job ? Math.max(0, job.pct) : 5;
     return `<span class="st st-run">翻译中 ${pct}%</span><div class="mini-prog"><i style="width:${pct}%"></i></div>`;

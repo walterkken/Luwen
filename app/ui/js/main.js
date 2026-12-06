@@ -171,6 +171,7 @@ async function boot() {
 
   api.on('toggle-sidebar', () => { if (Date.now() - lastKeyToggle > 300) toggleSidebar(); });
   api.on('changed', (snap) => { applySnapshot(snap); render(); });
+  api.on('front-start', ({ id, open }) => { if (open) openReader(id); });
   api.on('ai', (ai) => { state.ai = ai; renderAiChip(); maybeOnboardAi(); document.dispatchEvent(new CustomEvent('ai-status')); });
   api.on('job', (j) => {
     if (j.stage === 'import') {

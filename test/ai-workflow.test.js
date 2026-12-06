@@ -56,7 +56,14 @@ test('AI 流程：术语表 → 翻译 → 校对 → 页面', async () => {
   assert.ok(front.cover, '应有卡片封面');
   assert.deepEqual(front.tags, ['深度学习']);
   assert.ok(!fs.existsSync(path.join(library.paperDir(front), 'translation.json')), '导入时不应翻译全文');
-  assert.match(fs.readFileSync(path.join(library.paperDir(front), 'front.html'), 'utf8'), /本文研究暂态稳定评估/);
+  const fh = fs.readFileSync(path.join(library.paperDir(front), 'front.html'), 'utf8');
+  assert.match(fh, /本文研究暂态稳定评估/);
+  assert.match(fh, /一、引言/, '首页正文应有中文意译');
+  assert.match(fh, /<math/, '段内公式应转成 MathML');
+  assert.equal(front.frontState, 'done');
+  assert.match(front.frontBy, /看了首页截图/, 'Claude Code 应收到首页截图');
+  assert.equal(front.metrics && front.metrics.jcr, 'Q1', '应查到期刊信息');
+  assert.ok(front.metrics.ai, '没有 easyScholar Key 时期刊信息标为 AI 参考');
   const done = await pipeline.generate(paper.id, { engine: 'ai' });
   assert.equal(done.status, 'ready');
   assert.deepEqual(done.aiInfo.providers, ['Claude Code']);
@@ -129,6 +136,12 @@ test('中文文献：首页识别中文题录，不翻译，直接生成阅读�
   assert.match(p.titleEn, /Toy Deep-Learning/);
   assert.match(p.abstractZh, /^本文研究电力系统/);
   assert.deepEqual(p.keywords, ['暂态稳定', '深度学习', '功角预测']);
+  const zf = fs.readFileSync(path.join(library.paperDir(p), 'front.html'), 'utf8');
+  assert.ok(!/ABSTRACT/.test(zf), '中文论文首页不要英文对照');
+  assert.ok(!/class="t"/.test(zf), '中文论文首页不应有译文块');
+  assert.match(zf, /暂态稳定评估是电力系统安全分析的核心问题/);
+  assert.match(zf, /基金项目：示例基金/);
+  assert.equal(p.metrics && p.metrics.pku, '北大核心');
   const done = await pipeline.generate(paper.id, { engine: 'ai' });
   assert.equal(done.status, 'ready');
   const html = fs.readFileSync(path.join(library.paperDir(done), done.html), 'utf8');

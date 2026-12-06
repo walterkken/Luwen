@@ -21,7 +21,7 @@ const library = new Library(settings.get('libraryDir'));
 const clients = new Set();
 const emit = (event, payload) => clients.forEach(res => res.write(`data: ${JSON.stringify({ event, payload })}\n\n`));
 const ai = new AiHub({ settings, emit, workDir: path.join(os.homedir(), '.litreader', 'ai-sandbox') });
-const pipeline = new Pipeline({ library, settings, emit, ai });
+const pipeline = new Pipeline({ library, settings, emit, ai, changed: () => emit('changed', snapshot()) });
 const snapshot = () => ({ library: library.snapshot(), libraryDir: library.dir, settings: settings.all(), platform: process.platform, ai: ai.snapshot() });
 ai.detect().catch(() => {});
 const changed = () => emit('changed', snapshot());
@@ -36,7 +36,8 @@ const API = {
   updatePaper: (id, patch) => { const p = library.update(id, patch); changed(); return p; },
   removePaper: (id, del) => { library.remove(id, del); changed(); return true; },
   async generate(id, opts) { const j = pipeline.generate(id, opts || {}); changed(); try { return await j; } finally { changed(); } },
-  readHtml: (id, which) => { const p = library.get(id); if (which === 'annotated' && p.annotated) return fs.readFileSync(path.join(library.paperDir(p), p.annotated), 'utf8'); if (!p.html) throw new Error('还没有生成中英版'); library.update(id, { lastRead: Date.now() }); return fs.readFileSync(path.join(library.paperDir(p), p.html), 'utf8'); },
+  reparseFront: (id) => pipeline.reparseFront(id),
+  readHtml: (id, which) => { const p = library.get(id); if (which === 'front') return fs.readFileSync(path.join(library.paperDir(p), 'front.html'), 'utf8'); if (which === 'annotated' && p.annotated) return fs.readFileSync(path.join(library.paperDir(p), p.annotated), 'utf8'); if (!p.html) throw new Error('还没有生成中英版'); library.update(id, { lastRead: Date.now() }); return fs.readFileSync(path.join(library.paperDir(p), p.html), 'utf8'); },
   readExtract: (id) => JSON.parse(fs.readFileSync(path.join(library.paperDir(id), 'extract.json'), 'utf8')),
   openPdf: () => true, openHtmlInBrowser: () => true, reveal: () => true, openExternal: () => true,
   async lookupMetrics(id) { const m = await pipeline.lookupMetrics(id); changed(); return m; },

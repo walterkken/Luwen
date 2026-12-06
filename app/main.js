@@ -76,8 +76,10 @@ function registerIpc() {
     emit('changed', snapshot());
     try { return await job; } finally { emit('changed', snapshot()); }
   });
+  handle('reparseFront', async (id) => pipeline.reparseFront(id));
   handle('readHtml', (id, which) => {
     const p = library.get(id);
+    if (which === 'front') return fs.readFileSync(path.join(library.paperDir(p), 'front.html'), 'utf8');
     if (which === 'annotated' && p && p.annotated) return fs.readFileSync(path.join(library.paperDir(p), p.annotated), 'utf8');
     if (!p || !p.html) throw new Error('还没有生成中英版');
     library.update(id, { lastRead: Date.now() });
@@ -180,7 +182,7 @@ app.whenReady().then(() => {
   nativeTheme.themeSource = settings.get('theme') === 'auto' ? 'system' : settings.get('theme');
   library = new Library(settings.get('libraryDir'));
   ai = new AiHub({ settings, emit, workDir: path.join(app.getPath('userData'), 'ai-sandbox') });
-  pipeline = new Pipeline({ library, settings, emit, ai });
+  pipeline = new Pipeline({ library, settings, emit, ai, changed: () => emit('changed', snapshot()) });
 
   protocol.handle('lit', (req) => {
     const u = new URL(req.url);

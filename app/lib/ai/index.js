@@ -79,10 +79,10 @@ class AiHub {
     return (this.limiters[id] = this.limiters[id] || new Limiter(n));
   }
 
-  async runCli(t, { system, prompt, model, timeoutMs }) {
+  async runCli(t, { system, prompt, model, timeoutMs, images }) {
     const info = this.status.tools.find(x => x.id === t.id);
     fs.mkdirSync(this.workDir, { recursive: true });
-    const job = t.build({ system, prompt, model, tmp: this.workDir });
+    const job = t.build({ system, prompt, model, tmp: this.workDir, images: t.vision ? images : null });
     const PATH = await shellPath();
     const t0 = Date.now();
     const stdout = await new Promise((resolve, reject) => {

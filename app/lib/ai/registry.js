@@ -75,12 +75,20 @@ const TOOLS = [
     login: '点“登录”会在终端里打开 Claude 账号登录（浏览器里点同意即可；桌面版 App 的登录不会共享给它，需要单独登录一次）',
     install: 'https://code.claude.com',
     note: '订阅账号下，非交互调用（claude -p）从“程序化用量”额度里扣，不占聊天额度；额度用完按 API 价计费（需开启 extra usage）。',
-    build: ({ system, prompt, model }) => ({
+    vision: true,
+    build: ({ system, prompt, model, images }) => {
       // --tools "" 不给任何工具（不读写文件、不联网）；--strict-mcp-config 不加载你配置的 MCP；不留会话记录
-      args: ['-p', '--output-format', 'json', '--strict-mcp-config', '--no-session-persistence',
-        ...(system ? ['--system-prompt', system] : []), ...(model ? ['--model', model] : []), '--tools', ''],
-      stdin: prompt,
-    }),
+      const common = ['--strict-mcp-config', '--no-session-persistence',
+        ...(system ? ['--system-prompt', system] : []), ...(model ? ['--model', model] : []), '--tools', ''];
+      if (!images || !images.length) return { args: ['-p', '--output-format', 'json', ...common], stdin: prompt };
+      // 带图片：用 stream-json 输入，把图片（base64）和文字放进同一条消息；工具仍然全部关闭
+      const content = images.map(f => ({ type: 'image', source: { type: 'base64', media_type: /\.png$/i.test(f) ? 'image/png' : 'image/jpeg', data: fs.readFileSync(f).toString('base64') } }));
+      content.push({ type: 'text', text: prompt });
+      return {
+        args: ['-p', '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose', ...common],
+        stdin: JSON.stringify({ type: 'user', message: { role: 'user', content } }) + '\n',
+      };
+    },
     parse: (out) => pickText(out),
   },
   {
@@ -89,10 +97,12 @@ const TOOLS = [
     login: '点“登录”会在终端里打开 Codex 登录，用 ChatGPT 账号登录',
     install: 'https://developers.openai.com/codex/cli',
     note: 'codex exec 沿用 ChatGPT 登录，按你的 ChatGPT 套餐计入 Codex 用量。',
-    build: ({ system, prompt, model, tmp }) => {
+    vision: true,
+    build: ({ system, prompt, model, tmp, images }) => {
       const outFile = path.join(tmp, 'codex-last-' + process.pid + '-' + Date.now() + '-' + Math.random().toString(36).slice(2) + '.txt');
       return {
-        args: ['exec', '--skip-git-repo-check', '--sandbox', 'read-only', '-o', outFile, ...(model ? ['-m', model] : []), '-'],
+        args: ['exec', '--skip-git-repo-check', '--sandbox', 'read-only', '-o', outFile, ...(model ? ['-m', model] : []),
+          ...(images || []).flatMap(f => ['-i', f]), '-'],
         stdin: joinPrompt(system, prompt),
         outFile,
       };
