@@ -2,6 +2,7 @@
 // 测试用的“假 AI 命令行”：模仿 claude -p --output-format json 的输入输出，不联网。
 // 放进 PATH 并命名为 claude，就能在没有真账号的机器上跑通整个 AI 流程。
 if (process.argv.includes('--version')) { console.log('9.9.9 (fake)'); process.exit(0); }
+if (process.argv[2] === 'auth' && process.argv[3] === 'status') { console.log(JSON.stringify({ loggedIn: true, authMethod: 'fake' })); process.exit(0); }
 let input = '';
 process.stdin.on('data', d => { input += d; });
 process.stdin.on('end', () => {

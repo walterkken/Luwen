@@ -11,8 +11,8 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { spawn } = require('child_process');
-const { TOOLS, DEFAULT_ORDER, byId } = require('./registry');
-const { detect, shellPath } = require('./detect');
+const { TOOLS, DEFAULT_ORDER, byId, parseLoginStatus } = require('./registry');
+const { detect, shellPath, run } = require('./detect');
 
 function parseJson(text) {
   const s = String(text || '').trim()
@@ -49,11 +49,39 @@ class AiHub {
   // ------------------------------------------------------------ 探测
   async detect() {
     const st = await detect(this.settings.all());
+    st.tools.forEach(t => this.applyLogin(t));
     st.tools.forEach(t => { if (this.tested[t.id]) t.test = this.tested[t.id]; });
     this.status = st;
     this.emit('ai', this.snapshot());
     return this.snapshot();
   }
+  /**
+   * 探测时顺带读到的登录状态（claude auth status / codex login status，本地命令、不花额度）：
+   * 没登录的直接标成不可用 —— 自动选择会立刻跳过它，不用等一次调用失败或超时；
+   * 已登录的标成可用，界面上直接显示“已登录”，不必先点“测试”。
+   */
+  applyLogin(info) {
+    const t = byId(info.id);
+    if (!t || info.kind !== 'cli' || !info.installed) return;
+    const prev = this.tested[info.id];
+    if (info.loggedIn === false) {
+      this.tested[info.id] = { ok: false, at: Date.now(), loggedOut: true, message: '还没登录' + (t.login ? '。' + t.login : '') };
+    } else if (info.loggedIn === true && !(prev && prev.ok)) {
+      this.tested[info.id] = { ok: true, at: Date.now(), fromStatus: true, message: '已登录' + (info.loginHow ? `（${info.loginHow}）` : '') + (info.bundled ? ' · 桌面版自带' : '') };
+    }
+  }
+
+  /** 只重查一个工具的登录状态（登录窗口打开后轮询用），不发请求 */
+  async checkLogin(id) {
+    const t = byId(id);
+    const info = this.status && this.status.tools.find(x => x.id === id);
+    if (!t || !t.statusArgs || !info || !info.path) return null;
+    const PATH = await shellPath();
+    const r = parseLoginStatus(await run(info.path, t.statusArgs, { env: { ...process.env, PATH }, timeout: 10000 }));
+    info.loggedIn = r.loggedIn; info.loginHow = r.how || '';
+    return r.loggedIn;
+  }
+
   snapshot() {
     if (!this.status) return { detecting: true, tools: [], active: null };
     const active = this.pickOrder()[0] || null;
@@ -187,6 +215,14 @@ class AiHub {
   async test(id) {
     if (!this.status) await this.detect();
     const t = byId(id);
+    // 先用登录状态命令看一眼：没登录就直接说，不去真调一次（也不会卡到超时）
+    const logged = await this.checkLogin(id).catch(() => null);
+    if (logged === false) {
+      this.tested[id] = { ok: false, at: Date.now(), loggedOut: true, message: '还没登录' + (t.login ? '。' + t.login : '') };
+      this.emit('ai', this.snapshot());
+      return this.tested[id];
+    }
+    delete this.tested[id];   // 这次是专门重测它：先清掉旧结论，否则自动选择会绕过它去测别的工具
     try {
       const r = await this.complete({ provider: id, noFallback: true, system: '只回复 JSON。', prompt: '把“暂态稳定”译成英文，回复 {"en":"..."}', json: true, timeoutMs: 120000 });
       const d = parseJson(r.text);

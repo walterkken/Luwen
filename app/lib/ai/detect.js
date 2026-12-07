@@ -9,16 +9,17 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { execFile } = require('child_process');
-const { TOOLS } = require('./registry');
+const { TOOLS, parseLoginStatus } = require('./registry');
 
 const home = os.homedir();
 const isWin = process.platform === 'win32';
 
 function run(cmd, args, { timeout = 8000, env } = {}) {
   return new Promise((resolve) => {
-    execFile(cmd, args, { timeout, env: env || process.env, windowsHide: true, maxBuffer: 4 << 20 }, (err, stdout, stderr) => {
+    const child = execFile(cmd, args, { timeout, env: env || process.env, windowsHide: true, maxBuffer: 4 << 20 }, (err, stdout, stderr) => {
       resolve({ ok: !err, code: err ? err.code : 0, stdout: String(stdout || ''), stderr: String(stderr || '') });
     });
+    if (child.stdin) { child.stdin.on('error', () => {}); child.stdin.end(); }   // 不给输入，免得有的命令等着读
   });
 }
 
@@ -90,9 +91,16 @@ async function detect(settings = {}) {
       let bundled = false;
       if (!file && t.fallbackPaths) { file = t.fallbackPaths().find(f => { try { return fs.statSync(f).isFile(); } catch (_) { return false; } }) || null; bundled = !!file; }
       if (!file) return { ...base, installed: false };
-      const v = await run(file, ['--version'], { env });
+      // 版本和登录状态一起查：都是本地命令，不发请求、不花额度
+      const [v, st] = await Promise.all([
+        run(file, ['--version'], { env }),
+        t.statusArgs ? run(file, t.statusArgs, { env, timeout: 10000 }) : null,
+      ]);
       const version = cleanVersion(v.stdout || v.stderr);
-      return { ...base, installed: true, path: file, version: version.slice(0, 60), runnable: v.ok, ...(bundled ? { bundled: true, note: '用的是 Claude 桌面版自带的 Claude Code。' + base.note } : {}) };
+      const login = st ? parseLoginStatus(st) : { loggedIn: null };
+      return { ...base, installed: true, path: file, version: version.slice(0, 60), runnable: v.ok,
+        loggedIn: login.loggedIn, loginHow: login.how || '',
+        ...(bundled ? { bundled: true, note: (t.bundledNote || '') + base.note } : {}) };
     }
     if (t.probe) {
       const bin = (t.bins || []).map(b => which(b, PATH)).find(Boolean) || '';
