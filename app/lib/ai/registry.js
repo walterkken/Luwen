@@ -40,6 +40,33 @@ function desktopClaudeCode() {
   return out;
 }
 
+// ChatGPT 桌面版（和单独的 Codex 桌面版）自带一份 Codex CLI，而且和 App 共用 ~/.codex 的登录：
+//   /Applications/ChatGPT.app/Contents/Resources/codex-cli/bin/codex
+// 很多人没单独装 codex 命令，但装了 ChatGPT，用这份就能直接用 ChatGPT 账号。
+function desktopCodex() {
+  if (process.platform === 'darwin') {
+    const apps = ['ChatGPT.app', 'Codex.app'].flatMap(a => [path.join('/Applications', a), path.join(home, 'Applications', a)]);
+    return apps.flatMap(a => [path.join(a, 'Contents', 'Resources', 'codex-cli', 'bin', 'codex'), path.join(a, 'Contents', 'Resources', 'codex')]);
+  }
+  if (process.platform === 'win32') {
+    const roots = [path.join(process.env.LOCALAPPDATA || '', 'Programs'), process.env.ProgramFiles || ''].filter(Boolean);
+    return roots.flatMap(r => ['ChatGPT', 'Codex'].flatMap(a => [
+      path.join(r, a, 'resources', 'codex-cli', 'bin', 'codex.exe'), path.join(r, a, 'resources', 'codex.exe')]));
+  }
+  return [];
+}
+
+// “登录状态”命令的结果 → true（已登录）/ false（没登录）/ null（看不出来，比如旧版本没有这个命令）
+// claude auth status：打印 JSON {loggedIn,…}，没登录退出码 1；codex login status：“Logged in using ChatGPT”/“Not logged in”
+function parseLoginStatus(r) {
+  const text = String((r.stdout || '') + '\n' + (r.stderr || ''));
+  try { const j = JSON.parse(String(r.stdout || '').trim()); if (j && typeof j.loggedIn === 'boolean') return { loggedIn: j.loggedIn, how: j.authMethod && j.authMethod !== 'none' ? j.authMethod : '' }; } catch (_) {}
+  if (/not logged in|logged out|未登录/i.test(text)) return { loggedIn: false };
+  const m = text.match(/logged in(?: using| with| via)?\s*([^\n.]*)/i);
+  if (m && r.ok) return { loggedIn: true, how: m[1].trim() };
+  return { loggedIn: null };
+}
+
 // 把 system + user 合成一段（不支持单独 system 参数的 CLI 用）
 const joinPrompt = (system, prompt) => (system ? `【要求】\n${system}\n\n【任务】\n${prompt}` : prompt);
 
@@ -69,9 +96,10 @@ function pickText(out) {
 
 const TOOLS = [
   {
-    id: 'claude-code', name: 'Claude Code', vendor: 'Anthropic', kind: 'cli', loginArgs: ['auth', 'login'],
+    id: 'claude-code', name: 'Claude Code', vendor: 'Anthropic', kind: 'cli', loginArgs: ['auth', 'login'], statusArgs: ['auth', 'status'],
     bins: ['claude'], extraPaths: [path.join(home, '.claude', 'local', 'claude'), path.join(home, '.local', 'bin', 'claude')],
     fallbackPaths: desktopClaudeCode,   // PATH 里没有时，再找 Claude 桌面版自带的那份
+    bundledNote: '用的是 Claude 桌面版自带的 Claude Code（它不共享桌面 App 的登录，要单独登录一次）。',
     login: '点“登录”会在终端里打开 Claude 账号登录（浏览器里点同意即可；桌面版 App 的登录不会共享给它，需要单独登录一次）',
     install: 'https://code.claude.com',
     note: '订阅账号下，非交互调用（claude -p）从“程序化用量”额度里扣，不占聊天额度；额度用完按 API 价计费（需开启 extra usage）。',
@@ -94,16 +122,23 @@ const TOOLS = [
     parse: (out) => pickText(out),
   },
   {
-    id: 'codex', name: 'Codex CLI', vendor: 'OpenAI', kind: 'cli', loginArgs: ['login'],
+    id: 'codex', name: 'Codex', vendor: 'OpenAI', kind: 'cli', loginArgs: ['login'], statusArgs: ['login', 'status'],
     bins: ['codex'], extraPaths: [],
+    fallbackPaths: desktopCodex,        // PATH 里没有时，用 ChatGPT / Codex 桌面版自带的那份（共用 App 的登录）
+    bundledNote: '用的是 ChatGPT 桌面版自带的 Codex，和 App 共用同一个 ChatGPT 账号登录。',
+    legacyRetry: /unexpected argument|unrecognized|unknown (option|flag|argument)|wasn't expected/i,
     login: '点“登录”会在终端里打开 Codex 登录，用 ChatGPT 账号登录',
     install: 'https://developers.openai.com/codex/cli',
     note: 'codex exec 沿用 ChatGPT 登录，按你的 ChatGPT 套餐计入 Codex 用量。',
     vision: true, web: true,
-    build: ({ system, prompt, model, tmp, images, web }) => {
+    // 新版 codex 的提速参数：不留会话记录、不加载你的 config.toml / MCP / 规则文件（登录照常用 ~/.codex），
+    // 推理强度默认 low。实测同一条小请求 token 从约 2.2 万降到约 8 千5。旧版本不认这些参数时自动去掉重试（legacy）。
+    build: ({ system, prompt, model, tmp, images, web, effort, legacy }) => {
       const outFile = path.join(tmp, 'codex-last-' + process.pid + '-' + Date.now() + '-' + Math.random().toString(36).slice(2) + '.txt');
+      const eff = web && (!effort || effort === 'low' || effort === 'minimal') ? 'medium' : (effort || 'low');
       return {
         args: ['exec', '--skip-git-repo-check', '--sandbox', 'read-only', '-o', outFile, ...(model ? ['-m', model] : []),
+          ...(legacy ? [] : ['--ephemeral', '--ignore-user-config', '--ignore-rules', '-c', `model_reasoning_effort="${eff}"`]),
           ...(web ? ['-c', 'web_search="live"'] : []),
           ...(images || []).flatMap(f => ['-i', f]), '-'],
         stdin: joinPrompt(system, prompt),
@@ -165,8 +200,9 @@ const TOOLS = [
 ];
 
 // 自动选择时的优先顺序：账号登录的 CLI → 有 Key 的接口 → 本机模型
-const DEFAULT_ORDER = ['claude-code', 'codex', 'gemini', 'qwen-code', 'deepseek-api', 'qwen-api', 'zhipu-api', 'ollama', 'lmstudio'];
+// Codex 排第一：ChatGPT 桌面版自带它且共享登录，装了 ChatGPT 的人不用另外做任何事
+const DEFAULT_ORDER = ['codex', 'claude-code', 'gemini', 'qwen-code', 'deepseek-api', 'qwen-api', 'zhipu-api', 'ollama', 'lmstudio'];
 
 const byId = (id) => TOOLS.find(t => t.id === id);
 
-module.exports = { TOOLS, DEFAULT_ORDER, byId, pickText, joinPrompt };
+module.exports = { TOOLS, DEFAULT_ORDER, byId, pickText, joinPrompt, parseLoginStatus, desktopCodex };
