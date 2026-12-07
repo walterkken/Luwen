@@ -126,14 +126,19 @@ const TOOLS = [
     bins: ['codex'], extraPaths: [],
     fallbackPaths: desktopCodex,        // PATH 里没有时，用 ChatGPT / Codex 桌面版自带的那份（共用 App 的登录）
     bundledNote: '用的是 ChatGPT 桌面版自带的 Codex，和 App 共用同一个 ChatGPT 账号登录。',
+    legacyRetry: /unexpected argument|unrecognized|unknown (option|flag|argument)|wasn't expected/i,
     login: '点“登录”会在终端里打开 Codex 登录，用 ChatGPT 账号登录',
     install: 'https://developers.openai.com/codex/cli',
     note: 'codex exec 沿用 ChatGPT 登录，按你的 ChatGPT 套餐计入 Codex 用量。',
     vision: true, web: true,
-    build: ({ system, prompt, model, tmp, images, web }) => {
+    // 新版 codex 的提速参数：不留会话记录、不加载你的 config.toml / MCP / 规则文件（登录照常用 ~/.codex），
+    // 推理强度默认 low。实测同一条小请求 token 从约 2.2 万降到约 8 千5。旧版本不认这些参数时自动去掉重试（legacy）。
+    build: ({ system, prompt, model, tmp, images, web, effort, legacy }) => {
       const outFile = path.join(tmp, 'codex-last-' + process.pid + '-' + Date.now() + '-' + Math.random().toString(36).slice(2) + '.txt');
+      const eff = web && (!effort || effort === 'low' || effort === 'minimal') ? 'medium' : (effort || 'low');
       return {
         args: ['exec', '--skip-git-repo-check', '--sandbox', 'read-only', '-o', outFile, ...(model ? ['-m', model] : []),
+          ...(legacy ? [] : ['--ephemeral', '--ignore-user-config', '--ignore-rules', '-c', `model_reasoning_effort="${eff}"`]),
           ...(web ? ['-c', 'web_search="live"'] : []),
           ...(images || []).flatMap(f => ['-i', f]), '-'],
         stdin: joinPrompt(system, prompt),

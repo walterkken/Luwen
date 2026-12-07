@@ -107,10 +107,24 @@ class AiHub {
     return (this.limiters[id] = this.limiters[id] || new Limiter(n));
   }
 
-  async runCli(t, { system, prompt, model, timeoutMs, images, web }) {
+  async runCli(t, opts) {
+    try {
+      return await this.runCliOnce(t, { ...opts, legacy: !!(this.legacy && this.legacy[t.id]) });
+    } catch (e) {
+      // 旧版本 CLI 不认新参数：去掉这些参数再试一次，并记住（本次运行内都用旧参数）
+      if (t.legacyRetry && !(this.legacy && this.legacy[t.id]) && t.legacyRetry.test(e.message)) {
+        (this.legacy = this.legacy || {})[t.id] = true;
+        return this.runCliOnce(t, { ...opts, legacy: true });
+      }
+      throw e;
+    }
+  }
+
+  async runCliOnce(t, { system, prompt, model, timeoutMs, images, web, legacy }) {
     const info = this.status.tools.find(x => x.id === t.id);
     fs.mkdirSync(this.workDir, { recursive: true });
-    const job = t.build({ system, prompt, model, tmp: this.workDir, images: t.vision ? images : null, web: !!(web && t.web) });
+    const effort = t.id === 'codex' ? (this.settings.get('codexEffort') || 'low') : undefined;
+    const job = t.build({ system, prompt, model, tmp: this.workDir, images: t.vision ? images : null, web: !!(web && t.web), effort, legacy });
     const PATH = await shellPath();
     const t0 = Date.now();
     const stdout = await new Promise((resolve, reject) => {

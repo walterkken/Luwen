@@ -55,3 +55,15 @@ esac
     for (const k of Object.keys(require.cache)) if (k.includes(path.join('app', 'lib', 'ai'))) delete require.cache[k];
   }
 });
+
+test('Codex 调用参数：默认提速参数；联网时推理强度至少 medium；旧版本去掉新参数', () => {
+  const { byId } = require('../app/lib/ai/registry');
+  const codex = byId('codex');
+  const a = codex.build({ prompt: 'x', tmp: os.tmpdir() }).args;
+  assert.ok(a.includes('--ephemeral') && a.includes('--ignore-user-config') && a.includes('model_reasoning_effort="low"'));
+  assert.ok(codex.build({ prompt: 'x', tmp: os.tmpdir(), web: true }).args.includes('model_reasoning_effort="medium"'));
+  assert.ok(codex.build({ prompt: 'x', tmp: os.tmpdir(), effort: 'high' }).args.includes('model_reasoning_effort="high"'));
+  const old = codex.build({ prompt: 'x', tmp: os.tmpdir(), legacy: true }).args;
+  assert.ok(!old.includes('--ephemeral') && !old.some(x => /reasoning/.test(x)));
+  assert.ok(codex.legacyRetry.test("error: unexpected argument '--ignore-rules' found"));
+});
