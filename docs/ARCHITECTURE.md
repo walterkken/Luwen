@@ -14,7 +14,8 @@ app/
     translate.js     翻译引擎统一接口 translate(texts, opts)；公式占位保护
     build-html.js    extract.json + 译文 → 单文件中英切换 HTML（模板在 template/）
     frontpage.js     导入时解析首页：① 题录（只用强模型 + 固定指令 prompts/题录.md + 程序校验）② 正文整理与翻译
-    prompts/题录.md  题录的固定指令；用户改的副本在 userData/prompts/题录.md，优先使用
+    prompts/         固定指令：题录.md、分类.md；用户改的副本在 userData/prompts/，优先使用
+    classify.js      分类：强模型定“领域 → 课题”，不合适时建议/新建；关键词兜底
     annotate.js      AI 批注（逐段分析 + 全文总览）
     crossref.js / metrics.js   题录补全 / 期刊指标
     ai/              ← 本机 AI 工具模块（与界面、文献库无关，可单独复用）

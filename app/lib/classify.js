@@ -1,5 +1,5 @@
-// 自动归类：新论文属于哪个课题（项目）。
-//   优先用本机 AI（看项目名 + 每个项目里已有论文的标题，判断归属）；
+// 自动归类：新论文的大分类（领域）和小分类（课题）。
+//   优先用强模型按固定指令 prompts/分类.md 判断（看题名、摘要 + 已有领域/课题和里面的论文），都不合适时建议新建；
 //   AI 不可用或失败时，按关键词相似度；都不够像就返回 null（界面上放进“其他”）。
 
 const STOP = new Set(('a an the of for and or in on to with by from via at as is are be based using use new study approach method methods ' +
@@ -45,33 +45,77 @@ function byKeywords(paper, profs) {
   return { projectId: best.id, method: 'keywords', score: +best.score.toFixed(3) };
 }
 
-async function byAi(ai, paper, profs) {
-  // 按领域分组列出课题：先判断领域，再判断课题
+const clean = (v, n) => String(v || '').replace(/[\s"“”'‘’《》【】]+/g, ' ').trim().slice(0, n);
+const BAD_NAME = /^(其他|其它|综合|未分类|杂项|misc|others?|none|无)$/i;
+
+/**
+ * AI 定大分类（领域）和小分类（课题）：强模型 + 固定指令 prompts/分类.md。
+ * 已有课题合适就归进去；都不合适时给出建议的新领域/新课题名（是否真的新建由调用方按设置决定）。
+ */
+async function byAi(ai, paper, profs, { areas = [], order = [], userDir } = {}) {
+  const { loadPrompt } = require('./frontpage');
   const byArea = new Map();
+  areas.forEach(a => byArea.set(a.name, []));
   profs.forEach((p, i) => { const k = p.area || '未分领域'; if (!byArea.has(k)) byArea.set(k, []); byArea.get(k).push([i, p]); });
-  const list = [...byArea].map(([a, items]) => `【领域：${a}】\n` + items.map(([i, p]) => `${i + 1}. ${p.name}\n${p.papers.slice(0, 8).map(x => '   - ' + x.title).join('\n')}`).join('\n')).join('\n\n');
-  const r = await ai.completeJson({
-    label: '归类',
-    system: '你帮研究生整理文献库。文献库分“领域 → 课题 → 论文”三层。先判断新论文属于哪个领域，再在该领域里根据课题名和课题里已有的论文判断属于哪个课题。只输出 JSON。',
-    prompt: `课题：\n${list}\n\n新论文（AI 解析首页得到的信息）：\n标题：${paper.title}${paper.titleZh ? `（${paper.titleZh}）` : ''}\n` +
+  const list = byArea.size
+    ? [...byArea].map(([a, items]) => `【领域：${a}】\n` + (items.length ? items.map(([i, p]) => `${i + 1}. ${p.name}\n${p.papers.slice(0, 8).map(x => '   - ' + x.title).join('\n')}`).join('\n') : '   （还没有课题）')).join('\n\n')
+    : '（文献库还没有任何领域和课题）';
+  const ask = (provider, model, noFallback) => ai.completeJson({
+    label: '分类',
+    system: loadPrompt('分类', userDir),
+    prompt: `已有的领域和课题（课题前是编号）：\n${list}\n\n新论文：\n题名：${paper.title}${paper.titleZh ? `（${paper.titleZh}）` : ''}\n` +
       `${paper.journal ? `期刊：${paper.journal}\n` : ''}${(paper.keywords || []).length ? `关键词：${paper.keywords.join('；')}\n` : ''}${paper.method ? `方法类别：${paper.method}\n` : ''}` +
-      `摘要：${(paper.abstract || '').slice(0, 1500)}\n\n` +
-      `输出 {"area": "领域名，都不合适填空字符串", "project": 课题编号（1–${profs.length}），领域对了但没有合适的课题、或都不合适填 0, "reason": "一句话理由"}`,
-    timeoutMs: 120000,
+      `摘要：${(paper.abstract || '').slice(0, 2000)}\n${paper.abstractZh && paper.abstractZh !== paper.abstract ? `中文摘要：${paper.abstractZh.slice(0, 800)}\n` : ''}` +
+      `\n课题编号范围 1–${profs.length || 0}；按指令只输出 JSON。`,
+    provider, model, noFallback, timeoutMs: 180000,
   });
-  const k = parseInt(r.data.project, 10);
-  return { projectId: k >= 1 && k <= profs.length ? profs[k - 1].id : null, area: String(r.data.area || ''), method: 'ai', provider: r.providerName, reason: String(r.data.reason || '').slice(0, 120) };
+  let r, lastErr;
+  const tries = order.length ? order : [{}];
+  for (let i = 0; i < tries.length; i++) {
+    try { r = await ask(tries[i].id, tries[i].model, !!tries[i].id && i < tries.length - 1); break; } catch (e) { lastErr = e; }
+  }
+  if (!r) throw lastErr;
+  const d = r.data || {};
+  const k = parseInt(d.project, 10);
+  const hit = k >= 1 && k <= profs.length ? profs[k - 1] : null;
+  const area = clean(d.area, 16);
+  const newProject = hit ? '' : clean(d.newProject, 20);
+  return {
+    projectId: hit ? hit.id : null,
+    area: hit ? hit.area : area,
+    newArea: !hit && !!d.newArea && !!area && !BAD_NAME.test(area) && !areas.some(a => a.name === area) ? area : '',
+    newProject: newProject && !BAD_NAME.test(newProject) && newProject.length >= 2 ? newProject : '',
+    topic: clean(d.topic, 80), reason: clean(d.reason, 160),
+    method: 'ai', provider: r.providerName,
+  };
 }
 
-/** 返回 { projectId|null, method: 'ai'|'keywords', ... } */
-async function classify({ library, ai, settings }, paper, { areaId } = {}) {
+/**
+ * 返回 { projectId|null, method: 'ai'|'keywords'|'none', created?: {area?, project?}, suggest?: {area, project} }
+ * opts.areaId：拖进某个领域的文献夹时，只在这个领域里选；opts.order：强模型顺序（frontAiOrder）。
+ */
+async function classify({ library, ai, settings }, paper, { areaId, order, userDir } = {}) {
   let profs = profiles(library, paper.id);
-  if (areaId) { const pr = library.snapshot().projects; profs = profs.filter(p => (pr.find(x => x.id === p.id) || {}).areaId === areaId); }
-  if (!profs.length) return { projectId: null, method: 'none' };
-  const useAi = ai && settings.get('aiClassify') !== false && ai.pickOrder().length;
+  const snap = library.snapshot();
+  let areas = snap.areas || [];
+  if (areaId) { profs = profs.filter(p => (snap.projects.find(x => x.id === p.id) || {}).areaId === areaId); areas = areas.filter(a => a.id === areaId); }
+  const useAi = ai && settings.get('aiClassify') !== false && order && order.length;
   if (useAi) {
-    try { return await byAi(ai, paper, profs); } catch (_) { /* 退回关键词 */ }
+    try {
+      const c = await byAi(ai, paper, profs, { areas, order, userDir });
+      if (c.projectId || !c.newProject) return c;
+      // 都不合适：按设置自动新建，或只记下建议
+      if (settings.get('classifyNew') === false) return { ...c, suggest: { area: c.newArea || c.area, project: c.newProject } };
+      let ar = areaId ? areas[0] : (areas.find(a => a.name === c.area) || null);
+      const created = {};
+      if (!ar) { ar = library.addArea(c.newArea || c.area || '未分领域'); created.area = ar.name; }
+      const exist = library.snapshot().projects.find(x => x.areaId === ar.id && x.name === c.newProject);
+      const pr = exist || library.addProject(c.newProject, ar.id);
+      if (!exist) created.project = pr.name;
+      return { ...c, projectId: pr.id, area: ar.name, created };
+    } catch (_) { /* 退回关键词 */ }
   }
+  if (!profs.length) return { projectId: null, method: 'none' };
   return byKeywords(paper, profs);
 }
 

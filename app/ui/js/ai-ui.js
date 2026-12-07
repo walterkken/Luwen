@@ -155,8 +155,9 @@ export function aiSectionHtml() {
       <div class="field"><label>同时运行的 CLI 数</label><select data-k="aiCliConcurrency">${[1, 2, 3, 4].map(n => `<option ${+s.aiCliConcurrency === n ? 'selected' : ''}>${n}</option>`).join('')}</select></div>
     </div>
     <div class="field"><label>导入时抽题录用哪些 AI（按顺序，冒号后写模型）</label><input type="text" data-k="frontAi" value="${esc(s.frontAi || 'claude-code:opus, codex, gemini')}" placeholder="claude-code:opus, codex, gemini">
-      <div class="help">题录（题名、作者、期刊、DOI、摘要…）只交给这里列的强模型，按固定指令抽取，程序再核对题名/作者是否真在首页上、DOI 和年份格式对不对；不对就让它改一次，再不对换下一个，都不行就用规则识别并标成“待重新解析”。本机小模型（Ollama、LM Studio）不参与这一步。
-      <button class="btn" id="editFrontPrompt" style="margin-left:6px">编辑题录指令</button> <button class="btn ghost" id="resetFrontPrompt">恢复默认指令</button></div></div>
+      <div class="help">导入时这几步只交给这里列的强模型，各按一份固定指令做：<b>题录</b>（题名、作者、期刊、DOI、摘要…，程序核对题名/作者是否真在首页上、DOI 和年份格式，不对就让它改一次，再不对换下一个，都不行用规则识别并标成“待重新解析”）、<b>期刊信息</b>（联网查影响因子、分区、Top、EI，每项要有网页来源）、<b>分类</b>（按题名和摘要定大分类“领域”和小分类“课题”）。本机小模型（Ollama、LM Studio）不参与。
+      <div style="margin-top:6px"><button class="btn" data-prompt="题录">编辑题录指令</button> <button class="btn" data-prompt="分类">编辑分类指令</button> <button class="btn ghost" id="resetPrompts">恢复默认指令</button></div></div></div>
+    <label class="check"><input type="checkbox" data-k="classifyNew" ${s.classifyNew !== false ? 'checked' : ''}> 已有领域/课题都不合适时，按 AI 的建议自动新建（关掉则放进“其他”，在论文首页显示建议）</label>
     <label class="check"><input type="checkbox" data-k="aiGlossary" ${s.aiGlossary !== false ? 'checked' : ''}> 先让 AI 定术语表（全文译法一致，多一次调用）</label>
     <label class="check"><input type="checkbox" data-k="aiReview" ${s.aiReview !== false ? 'checked' : ''}> 翻译后校对：规则挑出数字/图号对不上、漏译的段，交给 AI 复核</label>
     <div class="help">“测试”会真的发一个很小的请求，确认登录有效。CLI 在一个空的临时文件夹里运行，不开放任何工具，看不到你的文件。
@@ -167,10 +168,11 @@ export function aiSectionHtml() {
 export function bindAiSection(view, rerender) {
   const w = view.querySelector('#aiWizard');
   if (w) w.onclick = () => maybeOnboardAi(true);
-  const ep = view.querySelector('#editFrontPrompt');
-  if (ep) ep.onclick = async () => { try { const f = await api.editFrontPrompt(false); toast('已打开题录指令：' + f + '。改完保存，下次导入就按新指令。'); } catch (e) { toast(e.message, { error: true }); } };
-  const rp = view.querySelector('#resetFrontPrompt');
-  if (rp) rp.onclick = async () => { try { await api.editFrontPrompt(true); toast('题录指令已恢复默认'); } catch (e) { toast(e.message, { error: true }); } };
+  view.querySelectorAll('[data-prompt]').forEach(btn => btn.onclick = async () => {
+    try { const f = await api.editPrompt(btn.dataset.prompt, false); toast(`已打开${btn.dataset.prompt}指令：${f}。改完保存，下次导入就按新指令。`); } catch (e) { toast(e.message, { error: true }); }
+  });
+  const rp = view.querySelector('#resetPrompts');
+  if (rp) rp.onclick = async () => { try { await api.editPrompt('题录', true); await api.editPrompt('分类', true); toast('题录、分类指令已恢复默认'); } catch (e) { toast(e.message, { error: true }); } };
   const b = view.querySelector('#aiRedetect');
   if (b) b.onclick = async () => { b.disabled = true; b.textContent = '检测中…'; try { state.ai = await api.aiDetect(); } finally { rerender(); } };
   view.querySelectorAll('[data-ailogin]').forEach(btn => btn.onclick = async () => {

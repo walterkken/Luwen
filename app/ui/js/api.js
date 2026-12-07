@@ -20,7 +20,7 @@ function httpApi() {
     ...['state', 'importPdfs', 'updatePaper', 'removePaper', 'generate', 'readHtml', 'readExtract', 'reparseFront', 'openPdf',
       'openHtmlInBrowser', 'reveal', 'lookupMetrics', 'setJournalMetrics', 'addProject', 'renameProject',
       'removeProject', 'setTagColor', 'removeTag', 'setPaperTags', 'updateSettings', 'pythonStatus',
-      'installPython', 'openExternal', 'aiStatus', 'aiDetect', 'aiTest', 'aiLogin', 'setProjectArea', 'addArea', 'renameArea', 'removeArea', 'readMarks', 'saveMarks', 'copyText', 'saveText', 'annotate', 'copyImage', 'formulaLatex', 'editFrontPrompt'].reduce((o, n) => (o[n] = api[n], o), {}),
+      'installPython', 'openExternal', 'aiStatus', 'aiDetect', 'aiTest', 'aiLogin', 'setProjectArea', 'addArea', 'renameArea', 'removeArea', 'readMarks', 'saveMarks', 'copyText', 'saveText', 'annotate', 'copyImage', 'formulaLatex', 'editPrompt', 'refreshJournals'].reduce((o, n) => (o[n] = api[n], o), {}),
     on(event, cb) { (listeners[event] = listeners[event] || []).push(cb); return () => {}; },
     // 浏览器里拿不到本地路径：先上传到预览服务器，再按服务器上的路径导入
     async uploadFiles(files) {

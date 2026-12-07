@@ -12,14 +12,17 @@ const path = require('path');
 
 // ---------------------------------------------------------------- 第 1 步：题录（只交给强模型，按固定指令）
 // 指令在 prompts/题录.md；用户可以在设置里点“编辑题录指令”，改的是 <userData>/prompts/题录.md，优先用它。
-const BUILTIN_PROMPT = path.join(__dirname, 'prompts', '题录.md');
+const PROMPTS = ['题录', '分类'];   // app/lib/prompts/<名>.md；用户改过的放 <userData>/prompts/<名>.md，优先用
+const builtinPrompt = (name) => path.join(__dirname, 'prompts', name + '.md');
+const BUILTIN_PROMPT = builtinPrompt('题录');
 const DEFAULT_FRONT_AI = 'claude-code:opus, codex, gemini';
 
-function biblioPrompt(userDir) {
-  const own = userDir && path.join(userDir, 'prompts', '题录.md');
+function loadPrompt(name, userDir) {
+  const own = userDir && path.join(userDir, 'prompts', name + '.md');
   try { if (own && fs.existsSync(own)) { const t = fs.readFileSync(own, 'utf8'); if (t.trim()) return t; } } catch (_) {}
-  return fs.readFileSync(BUILTIN_PROMPT, 'utf8');
+  return fs.readFileSync(builtinPrompt(name), 'utf8');
 }
+const biblioPrompt = (userDir) => loadPrompt('题录', userDir);
 
 /** 设置里的“题录用哪些 AI”：'claude-code:opus, codex, gemini' → [{id:'claude-code', model:'opus'}, …] */
 function parseFrontAi(v) {
@@ -121,7 +124,53 @@ async function aiBiblio(ai, front, { order, images, userDir, onStep } = {}) {
   throw new Error('题录没抽成：' + errors.join('；'));
 }
 
-// ---------------------------------------------------------------- 第 2 步：首页正文整理 + 翻译（普通 AI 顺序即可）
+// ---------------------------------------------------------------- 第 2 步：卡片（主图 + 摘要学术中文），强模型
+const CARD_SYSTEM = '你是电力系统与机器学习方向的资深学术编辑，为文献卡片挑主图、写中文摘要。只依据给出的内容，不编造。只输出 JSON。';
+
+function cardPrompt(bib, figures, withImages) {
+  const zh = bib.lang === 'zh';
+  const figs = (figures || []).length
+    ? '论文里的图（编号：图题）' + (withImages ? '，按顺序附了前几张图的截图' : '') + '：\n' + figures.map(f => `${f.n}: ${String(f.caption || '').slice(0, 300)}`).join('\n') + '\n\n' : '';
+  return `题名：${bib.title}\n关键词：${(bib.keywords || []).join('；')}\n摘要：\n"""\n${String(bib.abstract || '').slice(0, 4000)}\n"""\n\n${figs}` +
+    '请做：\n' +
+    (figs ? '1. 主图 coverFig：选最能代表本文方法或核心贡献的那张图的编号。优先框架图、模型结构图、方法流程图；不要选算例系统接线图、数据分布图、结果曲线或对比柱状图；只有结果图时选最能说明核心结论的那张。\n' : '') +
+    (zh ? '2. 这是中文论文：摘要不用翻译（titleZh、abstractZh 留空，keywordsZh 留空数组）。\n'
+      : '2. 把题名、摘要、关键词译成好的学术中文：按中文期刊摘要的文风意译，句子通顺、逻辑清楚，不逐词直译；术语用电力系统/机器学习领域的通行译法，' +
+        '首次出现的缩写写成“中文全称（英文缩写）”；数字、单位、公式原样保留；不增删信息。\n') +
+    '3. method：方法类别的简短中文标签（如 图神经网络、物理引导、综述）。\n' +
+    '输出 JSON：{' + (figs ? '"coverFig": "图编号", "coverWhy": "一句话说明为什么选它", ' : '') + '"titleZh": "", "abstractZh": "", "keywordsZh": [], "method": ""}';
+}
+
+/**
+ * 卡片要用的：主图（从全文本地抽出的图里挑）+ 题名/摘要/关键词的学术中文（中文论文直接用原摘要，不译）。
+ * 强模型按顺序试；Claude Code / Codex 会看图的截图（最多 8 张），其它只看图题。
+ * 都失败返回 null：调用方用规则挑的封面（框架图优先）和翻译引擎兜底。
+ */
+async function aiCard(ai, bib, { figures, order, figDir } = {}) {
+  if (!ai || !order || !order.length) return null;
+  const figs = (figures || []).slice(0, 12);
+  const imgs = figDir ? figs.slice(0, 8).map(f => f.file && path.join(figDir, f.file)).filter(f => f && fs.existsSync(f)) : [];
+  const zh = bib.lang === 'zh';
+  for (const { id, model } of order) {
+    const ask = (withImg) => ai.completeJson({ label: '卡片', system: CARD_SYSTEM, prompt: cardPrompt(bib, figs, withImg), provider: id, model, noFallback: true, images: withImg ? imgs : null, timeoutMs: 300000 });
+    try {
+      let r;
+      try { r = await ask(imgs.length > 0); } catch (e) { if (!imgs.length) throw e; r = await ask(false); }
+      const d = r.data || {};
+      const cf = str(String(d.coverFig == null ? '' : d.coverFig)).replace(/^(fig(ure)?\.?|图)\s*/i, '');
+      const out = {
+        coverFig: figs.some(f => String(f.n) === cf) ? cf : '', coverWhy: str(d.coverWhy).slice(0, 120),
+        titleZh: zh ? '' : str(d.titleZh), abstractZh: zh ? '' : str(d.abstractZh), keywordsZh: zh ? [] : arr(d.keywordsZh).slice(0, 12),
+        method: str(d.method).slice(0, 16), provider: r.providerName + (model ? `（${model}）` : ''),
+      };
+      if (!zh && bib.abstract && !hasZh(out.abstractZh)) throw new Error('摘要没译成中文');
+      return out;
+    } catch (_) { /* 换下一个强模型 */ }
+  }
+  return null;
+}
+
+// ---------------------------------------------------------------- 第 3 步：首页正文整理 + 翻译（普通 AI 顺序即可）
 const BODY_SYSTEM = '你负责把论文首页正文整理成干净的阅读版，并给英文论文配中文意译。题录已经由上一步抽好，给你作参考。' +
   '只依据给出的内容，不要编造。只输出 JSON。';
 
@@ -147,7 +196,7 @@ function bodyPrompt(front, bib, figures, withImage) {
  * 用 AI 解析首页，两步：① 题录（强模型 + 固定指令 + 校验）② 正文整理与翻译（普通顺序，失败不影响题录）。
  * opts.order：frontAiOrder() 的结果；为空时返回 null（调用方用规则识别）。
  */
-async function aiFrontMeta(ai, front, { provider, figures, images, order, userDir, onStep } = {}) {
+async function aiFrontMeta(ai, front, { provider, figures, images, order, userDir, onStep, figDir } = {}) {
   if (!ai || !order || !order.length) return null;
   const b = await aiBiblio(ai, front, { order, images, userDir, onStep });
   const d = b.data || {};
@@ -163,7 +212,11 @@ async function aiFrontMeta(ai, front, { provider, figures, images, order, userDi
     abstract: str(d.abstract).replace(/^(abstract|摘\s*要)\W*/i, ''), keywords: arr(d.keywords).slice(0, 12),
   };
 
-  // ② 正文整理 + 翻译
+  // ② 卡片：主图 + 摘要学术中文（强模型）
+  if (onStep) onStep('card');
+  const card = await aiCard(ai, bib, { figures, order, figDir }).catch(() => null);
+
+  // ③ 正文整理 + 翻译
   let e = {}, bodyBy = '';
   if (onStep) onStep('body');
   try {
@@ -178,13 +231,17 @@ async function aiFrontMeta(ai, front, { provider, figures, images, order, userDi
     text: String((x && x.text) || '').trim(),
     zh: zh ? '' : String((x && x.zh) || '').trim(),
   })).filter(x => x.text).slice(0, 80);
+  const c = card || {};
   return {
     ...bib,
-    keywordsZh: zh ? [] : arr(e.keywordsZh).slice(0, 12),
-    coverFig: str(String(e.coverFig == null ? '' : e.coverFig)).replace(/^(fig(ure)?\.?|图)\s*/i, ''),
-    titleZh: zh ? '' : str(e.titleZh), abstractZh: zh ? '' : str(e.abstractZh), method: str(e.method).slice(0, 16),
+    // 卡片的中文摘要与主图以强模型（②）为准，没做成再用正文那一步顺带给的
+    keywordsZh: zh ? [] : (c.keywordsZh && c.keywordsZh.length ? c.keywordsZh : arr(e.keywordsZh).slice(0, 12)),
+    coverFig: c.coverFig || str(String(e.coverFig == null ? '' : e.coverFig)).replace(/^(fig(ure)?\.?|图)\s*/i, ''),
+    coverWhy: c.coverWhy || '',
+    titleZh: zh ? '' : (c.titleZh || str(e.titleZh)), abstractZh: zh ? '' : (c.abstractZh || str(e.abstractZh)),
+    method: c.method || str(e.method).slice(0, 16),
     body, sawImage: b.sawImage,
-    provider: b.providerName, bodyProvider: bodyBy,
+    provider: b.providerName, bodyProvider: bodyBy, cardProvider: c.provider || '',
   };
 }
 
@@ -193,14 +250,31 @@ const JOURNAL_SYSTEM = '你是学术期刊信息查询助手。必须用网页�
   '查不到、或网页之间说法冲突又无法确认的字段留空，绝不凭记忆或推测填写。只输出 JSON。';
 const JOURNAL_KEYS = ['if', 'ifYear', 'jcr', 'cas', 'top', 'scie', 'ei', 'ssci', 'ccf', 'pku', 'cscd', 'cssci'];
 
+// 某个网页能支撑哪些字段：if 的网页也能证明 ifYear；有 JCR 影响因子/分区就说明是 SCIE 期刊
+const FIELD_COVER = { ifYear: ['ifYear', 'if'], scie: ['scie', 'if', 'jcr'], top: ['top', 'cas'] };
+
 /**
- * 没有 easyScholar Key 时，让能联网的本机 AI（Claude Code / Codex，只开网页搜索工具）搜索期刊信息。
- * 每个字段都要有来源网页；没有来源的整份结果不用。查不到返回 null（界面上就不显示）。
+ * 让能联网的本机 AI（Claude Code / Codex，只开网页搜索工具）按期刊名搜索影响因子、分区、Top、EI 等。
+ * 核对：每个字段都要有网页明确支撑（sources[].fields 里列了它），没有来源的字段丢掉；一个来源都没有就返回 null。
+ * order：题录用的强模型顺序（frontAiOrder），只取能联网的，带上模型名（如 Claude Code 用 Opus）。
  */
-async function aiJournalInfo(ai, journal, { lang, provider, issn } = {}) {
+async function aiJournalInfo(ai, journal, { lang, provider, issn, order } = {}) {
   if (!ai || !ai.pickOrder().length || !journal) return null;
-  const r = await ai.completeJson({
-    label: '期刊信息（联网）', system: JOURNAL_SYSTEM, provider, web: true, timeoutMs: 300000,
+  const { byId } = require('./ai/registry');
+  const strong = (order || []).filter(x => byId(x.id) && byId(x.id).web);
+  const tries = provider ? [{ id: provider }] : strong.length ? strong : [{}];
+  let r, lastErr;
+  for (const t of tries) {
+    try { r = await askJournal(ai, journal, { lang, issn, provider: t.id, model: t.model, noFallback: !!t.id && tries.length > 1 && t !== tries[tries.length - 1] }); break; }
+    catch (e) { lastErr = e; }
+  }
+  if (!r) throw lastErr || new Error('联网查期刊信息失败');
+  return checkJournal(r.data || {}, r.providerName);
+}
+
+function askJournal(ai, journal, { lang, issn, provider, model, noFallback }) {
+  return ai.completeJson({
+    label: '期刊信息（联网）', system: JOURNAL_SYSTEM, provider, model, noFallback, web: true, timeoutMs: 300000,
     prompt: `用网页搜索查这本期刊/会议的信息：${journal}${issn ? `（ISSN ${issn}）` : ''}${lang === 'zh' ? '（中文期刊）' : ''}\n` +
       '可参考：Clarivate JCR / Web of Science Master Journal List、中科院文献情报中心期刊分区表、Elsevier/IEEE/Springer 等出版社期刊主页、LetPub、easyScholar、知网/万方期刊页、北大核心目录、CSCD 来源期刊目录、CCF 推荐目录。\n' +
       '只填你在网页上确认过的值，查不到就留空：\n' +
@@ -209,11 +283,15 @@ async function aiJournalInfo(ai, journal, { lang, provider, issn } = {}) {
       '"scie": "SCIE 收录写 SCIE", "ei": "EI 收录写 EI", "ssci": "SSCI 收录写 SSCI", "ccf": "CCF 推荐等级 A/B/C", ' +
       '"pku": "北大核心写 北大核心", "cscd": "CSCD 写 CSCD", "cssci": "CSSCI 写 CSSCI", ' +
       '"publisher": "出版社/主办单位", "issn": "ISSN", ' +
-      '"sources": [{"url": "查到信息的网页地址", "title": "网页标题", "fields": ["这个网页支持的字段，如 if、jcr"]}]}',
+      '"sources": [{"url": "查到信息的网页地址", "title": "网页标题", "fields": ["这个网页上明确写着的字段，用上面的字段名：if、ifYear、jcr、cas、top、scie、ei、ssci、ccf、pku、cscd、cssci"]}]}\n' +
+      '注意：每个填了值的字段，都必须至少有一个 sources 的 fields 里列出它，否则程序会把这个字段当成没查到。',
   });
-  const d = r.data || {};
+}
+
+/** 核对 AI 联网查回来的期刊信息：格式不对的丢掉，没有网页支撑的字段丢掉，记下每个字段的来源编号 */
+function checkJournal(d, providerName) {
   const sources = (Array.isArray(d.sources) ? d.sources : [])
-    .map(x => ({ url: str(x && x.url), title: str(x && x.title).slice(0, 80), fields: arr(x && x.fields) }))
+    .map(x => ({ url: str(x && x.url), title: str(x && x.title).slice(0, 80), fields: arr(x && x.fields).map(f => f.toLowerCase()) }))
     .filter(x => /^https?:\/\//.test(x.url)).slice(0, 8);
   if (!sources.length) return null;   // 没有来源 = 没查到，不显示
   const m = {};
@@ -224,9 +302,17 @@ async function aiJournalInfo(ai, journal, { lang, provider, issn } = {}) {
   if (m.top && !/top/i.test(m.top)) delete m.top;
   if (m.top) m.top = 'Top';
   if (m.cas && !/^中科院/.test(m.cas)) m.cas = '中科院' + m.cas.replace(/^(中国科学院|中科院)?/, '');
+  // 每个字段要有网页支撑；by 记下支撑它的来源编号（从 1 开始），界面上鼠标停在徽章上能看到
+  const by = {};
+  for (const k of Object.keys(m)) {
+    const cover = FIELD_COVER[k] || [k];
+    const idx = sources.map((s, i) => (s.fields.some(f => cover.some(c => c.toLowerCase() === f)) ? i + 1 : 0)).filter(Boolean);
+    if (idx.length) by[k] = idx; else delete m[k];
+  }
   if (!Object.keys(m).length) return null;
+  m.by = by;
   ['publisher', 'issn'].forEach(k => { const v = str(d[k]); if (v) m[k] = v.slice(0, 80); });
-  m.source = '联网查询：' + r.providerName;
+  m.source = '联网查询：' + providerName;
   m.sources = sources;
   m.web = true;
   m.at = Date.now();
@@ -308,4 +394,4 @@ var c=document.getElementById('copied');c.style.display='block';setTimeout(funct
 </body></html>`;
 }
 
-module.exports = { aiFrontMeta, aiJournalInfo, buildFrontHtml, frontAiOrder, parseFrontAi, checkBiblio, BUILTIN_PROMPT, DEFAULT_FRONT_AI, __biblioPrompt: biblioPrompt };
+module.exports = { aiFrontMeta, aiJournalInfo, buildFrontHtml, frontAiOrder, parseFrontAi, checkBiblio, BUILTIN_PROMPT, DEFAULT_FRONT_AI, __biblioPrompt: biblioPrompt, checkJournal, aiCard, loadPrompt, builtinPrompt, PROMPTS };

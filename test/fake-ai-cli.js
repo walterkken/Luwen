@@ -38,6 +38,10 @@ process.stdin.on('end', () => {
       authors: ['Alice Example', 'Bob Sample'], year: '2025', journal: 'Journal of Examples', doi: bad ? 'not-a-doi' : '',
       abstract: 'This paper studies transient stability assessment (TSA).', keywords: ['TSA', 'deep learning'], lang: 'en', saw: nImages,
       evidence: { title: '截图顶部最大字号', model: args.includes('--model') ? args[args.indexOf('--model') + 1] : '' } };
+  } else if (/资深学术编辑/.test(sys)) {
+    // 卡片：主图 + 摘要学术中文
+    reply = /中文论文：摘要不用翻译/.test(input) ? { method: '深度学习' }
+      : { titleZh: '基于深度学习的暂态稳定评估玩具研究', abstractZh: '本文研究暂态稳定评估（TSA）问题，提出一种小型网络（强模型译）。', keywordsZh: ['暂态稳定评估', '深度学习'], method: '深度学习' };
   } else if (/首页正文整理成干净的阅读版/.test(sys)) {
     // 第 2 步：正文整理 + 翻译
     if (/示例大学|"lang":"zh"/.test(input)) reply = { method: '深度学习',
@@ -49,9 +53,11 @@ process.stdin.on('end', () => {
     if (!(args.includes('--tools') && args[args.indexOf('--tools') + 1] === 'WebSearch,WebFetch')) reply = { error: '没开联网工具' };
     else if (/No Source Journal/.test(input)) reply = { if: '9.9', jcr: 'Q1', sources: [] };   // 没有来源：不该被采用
     else reply = /电网技术/.test(input) ? { pku: '北大核心', ei: 'EI', cscd: 'CSCD', publisher: '国家电网公司', if: '', sources: [{ url: 'https://example.org/dwjs', title: '电网技术 期刊页', fields: ['pku', 'ei'] }] }
-      : { if: '3.1', ifYear: '2024', jcr: 'Q1', cas: '工程技术2区', scie: 'SCIE', publisher: 'Example Press', sources: [{ url: 'https://example.org/joe', title: 'Journal of Examples', fields: ['if', 'jcr'] }] };
-  } else if (/整理文献库/.test(sys)) {
-    reply = { project: /stability assessment/i.test(input) ? 2 : 0, reason: '假 AI：按关键词' };
+      : { if: '3.1', ifYear: '2024', jcr: 'Q1', cas: '工程技术2区', scie: 'SCIE', publisher: 'Example Press', sources: [{ url: 'https://example.org/joe', title: 'Journal of Examples', fields: ['if', 'jcr', 'cas', 'scie'] }] };
+  } else if (/文献库管理员/.test(sys)) {
+    // 分类：FAKE_CLASSIFY=new 时说已有的都不合适，建议新领域/新课题
+    if (process.env.FAKE_CLASSIFY === 'new') reply = { topic: '暂态稳定评估', area: '人工智能应用', newArea: true, project: 0, newProject: '暂态稳定深度学习评估', reason: '假 AI：已有课题不合适' };
+    else reply = { topic: '暂态稳定评估', area: '电力系统', project: /stability assessment/i.test(input) ? 2 : 0, newProject: '', reason: '假 AI：按题名和摘要' };
   } else if (/你是校对/.test(sys)) {
     const items = JSON.parse(input);
     reply = { fixed: items.map(x => ({ i: x.i, zh: x.zh + '（已校对）' })) };
