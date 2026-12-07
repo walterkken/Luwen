@@ -97,6 +97,10 @@ function registerIpc() {
     return r.filePath;
   });
   handle('lookupMetrics', async (id) => { const m = await pipeline.lookupMetrics(id); emit('changed', snapshot()); return m; });
+  handle('refreshJournals', async (opts) => pipeline.refreshJournals({
+    all: !!(opts && opts.all),
+    onProgress: (i, n, j) => emit('job', { id: '_journals', stage: 'journals', pct: Math.round(100 * i / n), message: `核对期刊 ${i + 1}/${n}：${j}` }),
+  }));
   handle('setJournalMetrics', (journal, m) => {
     library.setJournal(journal, m);
     for (const q of library.list()) if (library.journalKey(q.journal) === library.journalKey(journal)) library.update(q.id, { metrics: { ...m } });
@@ -161,6 +165,16 @@ function registerIpc() {
   handle('chooseLibraryDir', async () => {
     const r = await dialog.showOpenDialog(win, { properties: ['openDirectory', 'createDirectory'] });
     return r.canceled ? null : r.filePaths[0];
+  });
+  // 编辑 AI 固定指令（题录 / 分类）：第一次把内置的 prompts/<名>.md 复制到 userData/prompts/ 再打开；导入时优先用这份
+  handle('editPrompt', async (name, reset) => {
+    const { builtinPrompt, PROMPTS } = require('./lib/frontpage');
+    if (!PROMPTS.includes(name)) throw new Error('没有这份指令：' + name);
+    const own = path.join(app.getPath('userData'), 'prompts', name + '.md');
+    fs.mkdirSync(path.dirname(own), { recursive: true });
+    if (reset || !fs.existsSync(own)) fs.copyFileSync(builtinPrompt(name), own);
+    if (!reset) await shell.openPath(own);
+    return own;
   });
   handle('pythonStatus', () => python.detect(settings.get('pythonPath')));
   handle('installPython', async () => {

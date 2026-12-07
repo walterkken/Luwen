@@ -51,7 +51,7 @@ test('AI 流程：术语表 → 翻译 → 校对 → 页面', async () => {
   // 导入只扫首页：有题录、中文标题、首页 HTML，但还没有全文
   const front = library.get(paper.id);
   assert.equal(front.status, 'new');
-  assert.match(front.titleZh, /假 AI/);
+  assert.match(front.titleZh, /暂态稳定评估玩具研究/, '卡片中文题名来自强模型');
   assert.equal(front.journal, 'Journal of Examples');
   assert.ok(front.cover, '应有卡片封面');
   assert.deepEqual(front.tags, ['深度学习']);

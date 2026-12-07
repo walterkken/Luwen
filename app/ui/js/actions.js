@@ -91,7 +91,7 @@ export function paperMenu(id, x, y) {
     ...projects.map(pr => ({ label: (inProj.has(pr.id) ? '✓ ' : '　') + pr.name, action: () => toggleProject(id, pr.id) })),
     { label: '　新建项目并加入…', action: async () => { const n = await prompt('新项目名称'); if (n) { const pr = await api.addProject(n); await toggleProject(id, pr.id); } } },
     '-',
-    { label: '查询期刊指标（easyScholar）', disabled: !p.journal, action: () => lookupMetrics(id) },
+    { label: '联网查期刊信息（影响因子、分区、Top、EI）', disabled: !p.journal, action: () => lookupMetrics(id) },
     { label: '打开原文 PDF', action: () => api.openPdf(id) },
     { label: '在 Finder 中显示', action: () => api.reveal(id) },
     { label: '用浏览器打开中英版', disabled: !p.html, action: () => api.openHtmlInBrowser(id) },
@@ -111,7 +111,7 @@ export async function toggleProject(id, projectId) {
 
 export async function lookupMetrics(id) {
   try {
-    toast('查询期刊指标…', { key: 'metric' });
+    toast('联网查期刊信息…（easyScholar 或 AI 网页搜索，约 1 分钟）', { key: 'metric' });
     await api.lookupMetrics(id);
     toast('期刊指标已更新', { key: 'metric' });
   } catch (e) { toast(e.message, { key: 'metric', error: true }); }

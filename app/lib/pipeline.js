@@ -11,9 +11,13 @@ const { build, translationUnits } = require('./build-html');
 const workflow = require('./ai/workflow');
 const { classify } = require('./classify');
 const { pangu } = require('./translate');
-const { aiFrontMeta, aiJournalInfo, buildFrontHtml } = require('./frontpage');
+const { aiFrontMeta, aiJournalInfo, buildFrontHtml, frontAiOrder } = require('./frontpage');
 const { annotate } = require('./annotate');
 const buildAnnotated = require('./build-annotated');
+
+/** 期刊信息是否核实过：easyScholar 查的，或联网查到且带来源网页 */
+const isVerified = (m) => !!(m && (m.source === 'easyScholar' || m.source === '手动' || (m.web && (m.sources || []).length)));
+const metricsSummary = (m) => [m.if && 'IF ' + m.if, m.jcr, m.cas, m.top, m.scie, m.ei && 'EI', m.pku && '北大核心'].filter(Boolean).join(' · ') || '已更新';
 
 const sha = (s) => crypto.createHash('sha1').update(s).digest('hex').slice(0, 16);
 
@@ -40,6 +44,11 @@ class Pipeline {
   progress(id, stage, pct, message) {
     this.ctx.emit('job', { id, stage, pct, message });
   }
+
+  /** 题录用的强模型（设置“题录用哪些 AI”里已安装可用的） */
+  frontOrder() { return this.set.get('aiFrontPage') === false ? [] : frontAiOrder(this.ctx.ai, this.set.get('frontAi')); }
+  /** 用户自己改过的题录指令放在 <userData>/prompts/题录.md */
+  userDir() { return this.set.file ? path.dirname(this.set.file) : null; }
 
   pythonPath() {
     const d = python.detect(this.set.get('pythonPath'));
@@ -75,7 +84,9 @@ class Pipeline {
     }
 
     // ② 先放进文献库：界面马上能看到首页原图和“AI 正在解析”，解析完再换成整理好的 HTML
-    const useAi = this.set.get('aiFrontPage') !== false && !!(this.ctx.ai && this.ctx.ai.pickOrder().length);
+    // 强模型（Claude Code / Codex / Gemini）一个都用不了时，题录走规则识别 + Crossref，不交给本机小模型
+    const order = this.frontOrder();
+    const useAi = order.length > 0;
     lib.add({
       id, folder: tmpFolder, pdfName: path.basename(src), lang: m.lang === 'zh' ? 'zh' : 'en',
       title: m.title || path.basename(src, '.pdf'), titleZh: '', titleEn: '', authors: m.authors || [], affiliations: [],
@@ -104,7 +115,12 @@ class Pipeline {
       const figures = full ? full.blocks.filter(b => b.type === 'fig' && b.caption).map(b => ({ n: b.n, caption: b.caption, file: b.file })) : [];
       const img = ex.page && path.join(dir, ex.page);
       try {
-        am = await aiFrontMeta(this.ctx.ai, ex, { figures, images: img && fs.existsSync(img) ? [img] : null });
+        am = await aiFrontMeta(this.ctx.ai, ex, {
+          figures, images: img && fs.existsSync(img) ? [img] : null, order, userDir: this.userDir(), figDir: dir,
+          onStep: (pid, model) => setMsg(pid === 'body' ? '整理首页正文' + (m.lang === 'zh' ? '' : '并翻译')
+            : pid === 'card' ? '挑主图' + (m.lang === 'zh' ? '' : '、把摘要译成学术中文')
+            : `抽题录（${pid}${model ? ' · ' + model : ''}，按固定指令，逐项校验）`, pid === 'body' ? 36 : pid === 'card' ? 30 : 25),
+        });
       } catch (e) {
         this.progress(id, 'import', 35, 'AI 解析首页没成功，改用规则识别：' + e.message.slice(0, 80));
         lib.update(id, { frontError: e.message.slice(0, 300) });
@@ -152,9 +168,9 @@ class Pipeline {
       abstractZh: zh ? pick(am && am.abstract, m.abstract) : (am && am.abstractZh) || '',
       keywords: pick(am && am.keywords, m.keywords) || [],
       keywordsZh: (am && am.keywordsZh) || [],
-      method: (am && am.method) || '',
+      method: (am && am.method) || '', coverWhy: (am && am.coverWhy) || '',
       cover: ((am && am.coverFig && full && (full.blocks.find(b => b.type === 'fig' && String(b.n) === am.coverFig) || {}).file)) || (full && full.cover) || ex.thumb || '',
-      frontBy: am ? `AI：${am.provider}${am.sawImage ? '，看了首页截图' : ''}` : '规则识别',
+      frontBy: am ? `题录 AI：${am.provider}${am.sawImage ? '，看了首页截图' : ''}${am.bodyProvider && am.bodyProvider !== am.provider.replace(/（.*$/, '') ? `；正文 ${am.bodyProvider}` : ''}` : '规则识别',
       frontState: am ? 'done' : (useAi ? 'failed' : 'rules'), frontMsg: '', frontV: 2,
       nPara: full ? full.meta.n_para : null, nFig: full ? full.meta.n_fig : null, nTable: full ? full.meta.n_table : null,
       tags: am && am.method ? [am.method] : [],   // AI 给的方法类别，作为卡片上的小标签
@@ -174,30 +190,32 @@ class Pipeline {
     this.changed();
     this.progress(id, 'import', 60, am ? '首页已整理好' : '已加入文献库');
 
-    // ⑥ 期刊信息：先看本地缓存，再查 easyScholar（填了 Key 时），都没有就让 AI 给参考信息
-    if (!patch.metrics && patch.journal) {
-      this.progress(id, 'import', 65, '联网查期刊信息：' + patch.journal);
+    // ⑥ 期刊信息（影响因子、JCR/中科院分区、Top、SCIE/EI…）：先看本地缓存 → easyScholar（填了 Key 时）
+    //    → 没 Key 或 easyScholar 没查到，让强模型联网搜，每项都要有网页来源，没来源的字段不显示
+    if (!patch.metrics && patch.journal && (this.set.get('easyScholarKey') || useAi)) {
+      this.progress(id, 'import', 65, '联网查期刊信息（影响因子、分区、Top、EI）：' + patch.journal);
       try {
-        if (this.set.get('easyScholarKey')) await this.lookupMetrics(id);
-        else if (useAi) {
-          const jm = await aiJournalInfo(this.ctx.ai, patch.journal, { lang: patch.lang, issn: cr && cr.issn });
-          if (jm) this.applyMetrics(patch.journal, jm);
-        }
-        this.writeFront(id);
+        const jm = await this.lookupMetrics(id, { issn: cr && cr.issn });
+        this.progress(id, 'import', 70, '期刊信息：' + metricsSummary(jm));
         this.changed();
-      } catch (_) { /* 查不到不影响导入 */ }
+      } catch (e) { this.progress(id, 'import', 70, '期刊信息没查到（不影响导入）：' + e.message.slice(0, 80)); }
     }
 
-    // ⑦ 按首页信息（题名、关键词、期刊、摘要）自动归到“领域 → 课题”，归不了的留在“其他”（没有项目）。
+    // ⑦ 分类：强模型按固定指令 prompts/分类.md，根据题名和摘要定大分类（领域）和小分类（课题）；
+    //    已有的不合适时按 AI 建议新建（设置 classifyNew 关掉则放“其他”并记下建议）；没强模型时按关键词。
     //    导入时已指定课题的不动；设置里关掉“导入时自动归类”且不是拖进文献夹的，也不动
     if (!opts.projectId && (opts.autoClassify || this.set.get('classifyOnImport') !== false)) {
-      this.progress(id, 'import', 75, '自动归类');
+      this.progress(id, 'import', 75, 'AI 分类：按题名和摘要定领域和课题');
       try {
-        const c = await classify(this.ctx, lib.get(id), { areaId: opts.areaId });
+        const c = await classify(this.ctx, lib.get(id), { areaId: opts.areaId, order: this.frontOrder(), userDir: this.userDir() });
         lib.update(id, { classified: { ...c, at: Date.now() } });
         if (c.projectId) lib.update(id, { projects: [c.projectId] });
         const pr = c.projectId && lib.snapshot().projects.find(x => x.id === c.projectId);
-        this.progress(id, 'import', 78, pr ? `归到“${pr.name}”（${c.method === 'ai' ? 'AI 判断' : '关键词'}）` : '没找到合适的课题，放进“其他”');
+        const ar = pr && (lib.snapshot().areas || []).find(a => a.id === pr.areaId);
+        const how = c.method === 'ai' ? 'AI 判断' : '关键词';
+        const isNew = c.created && (c.created.project || c.created.area) ? '，新建' : '';
+        this.progress(id, 'import', 78, pr ? `归到“${ar ? ar.name + ' › ' : ''}${pr.name}”（${how}${isNew}）`
+          : c.suggest ? `放进“其他”；AI 建议新建“${c.suggest.area ? c.suggest.area + ' › ' : ''}${c.suggest.project}”` : '没找到合适的课题，放进“其他”');
       } catch (e) { this.progress(id, 'import', 78, '自动归类失败，放进“其他”：' + e.message.slice(0, 80)); }
     }
 
@@ -252,8 +270,9 @@ class Pipeline {
     this.changed();
     try {
       const img = ex.page && path.join(dir, ex.page);
-      const am = await aiFrontMeta(this.ctx.ai, ex, { images: img && fs.existsSync(img) ? [img] : null });
-      if (!am) throw new Error('没检测到可用的 AI 工具');
+      const order = frontAiOrder(this.ctx.ai, this.set.get('frontAi'));
+      const am = await aiFrontMeta(this.ctx.ai, ex, { images: img && fs.existsSync(img) ? [img] : null, order, userDir: this.userDir() });
+      if (!am) throw new Error('没检测到可用的强模型（Claude Code / Codex / Gemini）来抽题录，可在设置“题录用哪些 AI”里调整');
       p = lib.get(id);
       const zh = am.lang === 'zh';
       const keep = (v, old) => (v && (!Array.isArray(v) || v.length) ? v : old);
@@ -265,12 +284,12 @@ class Pipeline {
         affiliations: keep(am.affiliations, p.affiliations || []), fund: am.fund || p.fund || '',
         journal: p.journal || am.journal, year: p.year || am.year,
         volume: p.volume || am.volume, issue: p.issue || am.issue, pages: p.pages || am.pages,
-        frontBy: `AI：${am.provider}${am.sawImage ? '，看了首页截图' : ''}`, frontState: 'done', frontMsg: '', frontV: 2, frontError: '',
+        frontBy: `题录 AI：${am.provider}${am.sawImage ? '，看了首页截图' : ''}`, frontState: 'done', frontMsg: '', frontV: 2, frontError: '',
       });
       fs.writeFileSync(path.join(dir, 'front-ai.json'), JSON.stringify({ body: am.body, provider: am.provider }, null, 1));
       p = lib.get(id);
-      if ((!p.metrics || (p.metrics.ai && !p.metrics.web)) && p.journal && !this.set.get('easyScholarKey')) {
-        try { const jm = await aiJournalInfo(this.ctx.ai, p.journal, { lang: p.lang }); if (jm) this.applyMetrics(p.journal, jm); } catch (_) {}
+      if ((!p.metrics || !isVerified(p.metrics)) && p.journal) {
+        try { await this.lookupMetrics(id); } catch (_) {}
       }
     } catch (e) {
       lib.update(id, { frontState: 'failed', frontMsg: '', frontError: e.message.slice(0, 300) });
@@ -284,22 +303,49 @@ class Pipeline {
 
   journalMetricsCached(paper) {
     const j = this.lib.getJournal(paper.journal);
-    if (j && j.ai && !j.web) return null;   // 早先 AI 凭记忆给的不算，重新联网查
+    if (j && !isVerified(j)) return null;   // 手填的、早先 AI 凭记忆给的不算，重新联网查
     return j ? { ...j } : null;
   }
 
-  async lookupMetrics(id) {
+  /**
+   * 查期刊信息：easyScholar（填了 Key）优先；没 Key 或它没查到 → 强模型联网搜（Claude Code 用 Opus / Codex），
+   * 每个字段要有网页来源（见 frontpage.checkJournal）。查不到抛错，界面上就不显示。
+   */
+  async lookupMetrics(id, { issn } = {}) {
     const p = this.lib.get(id);
-    let m;
-    if (this.set.get('easyScholarKey')) m = await metrics.lookup(p.journal, this.set.get('easyScholarKey'));
-    else {
-      // 没有 easyScholar Key：让 Claude Code / Codex 联网搜索，查不到就不显示
-      m = await aiJournalInfo(this.ctx.ai, p.journal, { lang: p.lang });
-      if (!m) throw new Error('联网没查到这本期刊的收录和分区信息');
+    if (!p.journal) throw new Error('这篇文献没有期刊名');
+    let m = null, err = null;
+    if (this.set.get('easyScholarKey')) {
+      try { m = await metrics.lookup(p.journal, this.set.get('easyScholarKey')); } catch (e) { err = e; }
+    }
+    if (!m) {
+      m = await aiJournalInfo(this.ctx.ai, p.journal, { lang: p.lang, issn, order: frontAiOrder(this.ctx.ai, this.set.get('frontAi')) });
+      if (!m) throw new Error((err ? err.message + '；' : '') + '联网没查到有网页来源的收录和分区信息');
     }
     this.applyMetrics(p.journal, m);
     try { this.writeFront(id); } catch (_) {}
     return m;
+  }
+
+  /**
+   * 核对全部期刊：库里每本期刊查一次。默认只查还没核实过的（手填、旧版凭记忆给的）；all=true 全部重查。
+   * 返回 { total, updated, failed: [期刊名…] }
+   */
+  async refreshJournals({ all = false, onProgress } = {}) {
+    const byJournal = new Map();
+    for (const p of this.lib.list()) {
+      if (!p.journal) continue;
+      const k = this.lib.journalKey(p.journal);
+      if (!byJournal.has(k)) byJournal.set(k, p);
+    }
+    const todo = [...byJournal.values()].filter(p => all || !isVerified(this.lib.getJournal(p.journal) || p.metrics));
+    const out = { total: todo.length, updated: 0, failed: [] };
+    for (let i = 0; i < todo.length; i++) {
+      if (onProgress) onProgress(i, todo.length, todo[i].journal);
+      try { await this.lookupMetrics(todo[i].id); out.updated++; } catch (_) { out.failed.push(todo[i].journal); }
+      this.changed();
+    }
+    return out;
   }
 
   // ------------------------------------------------------------------ 生成

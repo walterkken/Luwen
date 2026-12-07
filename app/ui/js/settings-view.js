@@ -78,7 +78,9 @@ export function renderSettings(view) {
 
   <section><h3>期刊指标</h3>
     <div class="field"><label>easyScholar SecretKey</label><input type="password" data-k="easyScholarKey" value="${esc(s.easyScholarKey)}">
-      <div class="help">登录 easyscholar.cc → 个人中心 → 开放接口，复制 SecretKey。填好后导入新论文会自动查 IF、JCR/中科院分区、JCI、Top；已有论文可右键“查询期刊指标”。也可以在“编辑信息”里手动填写。</div></div>
+      <div class="help">登录 easyscholar.cc → 个人中心 → 开放接口，复制 SecretKey。填了 Key 以 easyScholar 为准；没填或它没查到，导入时让强模型（Claude Code / Codex）联网查影响因子、JCR/中科院分区、Top、SCIE/EI，每一项都要有网页来源，没来源的不显示（鼠标停在徽章上可看来源）。已有论文可右键“联网查期刊信息”，也可以在“编辑信息”里手动填写。</div></div>
+    <div class="row"><button class="btn" id="refreshJournals">核对库里所有期刊信息</button> <label class="check" style="display:inline-flex;margin:0 0 0 8px"><input type="checkbox" id="refreshAll"> 已核实过的也重查</label></div>
+    <div class="help" id="refreshMsg">默认只重查还没核实过的（没有 easyScholar 或网页来源的，例如早先凭印象填的）；手动填写的保留不动。每本期刊一次联网查询。</div>
   </section>
 
   <section><h3>生成的阅读页</h3>
@@ -133,6 +135,18 @@ export function renderSettings(view) {
     off && off(); checkPython(view);
   };
   checkPython(view);
+  const rj = view.querySelector('#refreshJournals');
+  if (rj) rj.onclick = async () => {
+    const msg = view.querySelector('#refreshMsg');
+    rj.disabled = true; rj.textContent = '核对中…';
+    const off = api.on('job', (j) => { if (j && j.stage === 'journals') msg.textContent = j.message; });
+    try {
+      const r = await api.refreshJournals({ all: view.querySelector('#refreshAll').checked });
+      msg.textContent = r.total ? `核对了 ${r.total} 本期刊：更新 ${r.updated} 本${r.failed.length ? `；没查到有来源的：${r.failed.join('、')}` : ''}` : '所有期刊都已核实过';
+      toast('期刊信息核对完成');
+    } catch (e) { toast(e.message, { error: true }); }
+    off && off(); rj.disabled = false; rj.textContent = '核对库里所有期刊信息';
+  };
 }
 
 let curAiListener = null;

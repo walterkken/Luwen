@@ -129,7 +129,7 @@ export function renderReader(view) {
       </div>`;
     const prj = (state.lib.projects || []).find(x => (p.projects || [])[0] === x.id);
     const area = prj && (state.lib.areas || []).find(a => a.id === prj.areaId);
-    const where = parsing ? '' : prj ? ` · 归在 ${esc((area ? area.name + ' › ' : '') + prj.name)}${p.classified && p.classified.method ? `（${p.classified.method === 'ai' ? 'AI 判断' : '关键词'}）` : ''}` : p.classified ? ' · 没找到合适的课题，放在“其他”' : '';
+    const where = parsing ? '' : prj ? ` · 归在 ${esc((area ? area.name + ' › ' : '') + prj.name)}${p.classified && p.classified.method ? `（${p.classified.method === 'ai' ? 'AI 判断' + (p.classified.created && p.classified.created.project ? '，新建' : '') : '关键词'}）` : ''}` : p.classified ? (p.classified.suggest ? ` · 放在“其他”，AI 建议新建“${esc((p.classified.suggest.area ? p.classified.suggest.area + ' › ' : '') + p.classified.suggest.project)}”` : ' · 没找到合适的课题，放在“其他”') : '';
     const label = `<div class="fp-label">首页${p.lang === 'zh' ? ' · 中文论文' : ' · 英文论文'}${p.frontBy && !parsing ? ` · ${esc(p.frontBy)}` : ''}${where}
       ${!parsing && !job && p.status !== 'generating' ? ` · <a href="#" id="fpRe">${v2 ? '重新解析首页' : '用 AI 整理首页'}</a>` : ''} · <a href="#" id="fpPdf">打开原文 PDF</a></div>`;
     if (parsing) {
