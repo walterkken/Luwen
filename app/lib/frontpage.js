@@ -1,76 +1,190 @@
-// 导入时只处理首页：把 PDF 第一页（截图 + 抽出的文字）交给本机 AI 解析——
-//   ① 先判断中文还是英文（中英混排按正文主体）；
-//   ② 抽题录；
-//   ③ 把这一页整理成干净的 HTML：去掉页眉页脚、分段、公式写成 LaTeX；英文论文每段下接中文意译，中文论文不翻译。
+// 导入时只处理首页：把 PDF 第一页（截图 + 抽出的文字）交给本机 AI 解析，分两步——
+//   ① 题录：只交给强模型（默认 Claude Code 用 Opus → Codex → Gemini），按固定指令 prompts/题录.md 抽取，
+//      程序校验（题名/作者要在首页文字里、DOI/年份格式），不过就让它改一次，再不过换下一个；
+//   ② 正文：把这一页整理成干净的 HTML（去页眉页脚、分段、公式写成 LaTeX）；英文论文每段下接中文意译，中文论文不翻译。
 // 全文（中英切换版）要等用户点“AI 翻译全文”才做，见 pipeline._generate。
 const { rich } = require('./build-html');
 let temml = null;
 try { temml = require('temml'); } catch (_) { /* 没装 temml 时公式显示 LaTeX 源码 */ }
 
-const SYSTEM = '你是学术文献的题录整理助手，也负责把论文首页整理成干净的阅读版。给你论文 PDF 第一页的截图（如果附了）和这页抽出的文字' +
-  '（文字里可能混着页眉、页脚、页码、版权声明、收稿日期；论文可能是英文，也可能是中文期刊/学位论文）。' +
-  '只依据给出的内容，不要编造；没有的字段留空字符串或空数组。只输出 JSON。';
+const fs = require('fs');
+const path = require('path');
 
-function prompt(front, figures, withImage) {
-  const figs = (figures || []).length
-    ? '\n论文里的图（编号：图题）：\n' + figures.map(f => `${f.n}: ${String(f.caption || '').slice(0, 200)}`).join('\n') + '\n' : '';
-  return (withImage ? '附图是这篇论文 PDF 第一页的截图，版面、字号、分栏以截图为准；文字以下面抽出的为准（截图看不清的地方用它）。\n' : '') +
-    `第一页抽出的文字：\n"""\n${String(front.text || '').slice(0, 9000)}\n"""\n${figs}\n` +
-    '按顺序做：\n' +
-    '1. 先判断论文语言：看正文主体（不是看页眉、参考文献或附的英文摘要）。中文论文写 zh，英文论文写 en。\n' +
-    '2. 抽题录。\n' +
-    '3. 把第一页整理成阅读版正文 body：从摘要、关键词之后开始（摘要和关键词单独放在字段里，不要重复），按版面顺序分段；' +
-    '去掉页眉、页脚、页码、版权声明、期刊名横幅、收稿/修回日期、作者简介、基金脚注；跨栏、跨页、断行切开的句子接起来，连字符断词合并；' +
-    '章节标题单独一条（type 为 h）；独立公式单独一条（type 为 eq，text 写 LaTeX，不带 $）；段内公式用 $...$ 写成 LaTeX。' +
-    '英文论文：每条 body 都给 zh，写学术、通顺的中文意译，术语准确，公式原样保留；中文论文：不翻译，zh 留空。\n' +
-    '输出 JSON：{"lang": "en 或 zh", "title": "原文题名（去掉换行和脚注符号）", ' +
-    '"titleZh": "英文论文：题名的中文译文；中文论文留空", "titleEn": "中文论文首页印着的英文题名，没有留空（不要自己翻译）", ' +
-    '"authors": ["作者全名，中文作者写中文姓名", ...], "affiliations": ["作者单位", ...], "year": "出版年", ' +
-    '"journal": "期刊或会议全称（中文期刊写中文刊名）", "volume": "卷", "issue": "期", "pages": "页码范围", ' +
-    '"docType": "journal|conference|thesis|other（学位论文写 thesis）", "school": "学位论文的授予单位，没有留空", ' +
-    '"fund": "基金项目（中文论文脚注里常有），没有留空", "doi": "DOI（没有就空）", ' +
-    '"abstract": "原文摘要（去掉开头的 Abstract/摘要 字样）", "abstractZh": "英文论文：摘要的中文译文；中文论文留空", ' +
-    '"keywords": ["原文关键词", ...], "keywordsZh": ["英文论文：关键词的中文译文；中文论文留空数组"], ' +
-    '"method": "方法类别的简短中文标签，例如 图神经网络、物理引导、综述", ' +
-    '"body": [{"type": "h|p|eq", "text": "原文", "zh": "中文意译（中文论文留空）"}, ...]' +
-    (figures && figures.length ? ', "coverFig": "最能代表本文方法的那张图的编号（优先选框架图、结构图、流程图，不要选算例系统图或结果曲线）"' : '') + '}';
+// ---------------------------------------------------------------- 第 1 步：题录（只交给强模型，按固定指令）
+// 指令在 prompts/题录.md；用户可以在设置里点“编辑题录指令”，改的是 <userData>/prompts/题录.md，优先用它。
+const BUILTIN_PROMPT = path.join(__dirname, 'prompts', '题录.md');
+const DEFAULT_FRONT_AI = 'claude-code:opus, codex, gemini';
+
+function biblioPrompt(userDir) {
+  const own = userDir && path.join(userDir, 'prompts', '题录.md');
+  try { if (own && fs.existsSync(own)) { const t = fs.readFileSync(own, 'utf8'); if (t.trim()) return t; } } catch (_) {}
+  return fs.readFileSync(BUILTIN_PROMPT, 'utf8');
+}
+
+/** 设置里的“题录用哪些 AI”：'claude-code:opus, codex, gemini' → [{id:'claude-code', model:'opus'}, …] */
+function parseFrontAi(v) {
+  return String(v == null || v === '' ? DEFAULT_FRONT_AI : v).split(/[,，\n]+/).map(x => x.trim()).filter(Boolean)
+    .map(x => { const [id, model] = x.split(/[:：]/).map(y => (y || '').trim()); return { id, model: model || undefined }; });
+}
+
+/** 题录可用的强模型（已安装、没被标成登录失败），按设置的顺序 */
+function frontAiOrder(ai, setting) {
+  if (!ai) return [];
+  const avail = new Set(ai.pickOrder());
+  return parseFrontAi(setting).filter(x => avail.has(x.id));
 }
 
 const str = (v) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim() : typeof v === 'number' ? String(v) : '');
 const arr = (v) => (Array.isArray(v) ? v.map(str).filter(Boolean) : []);
 const hasZh = (s) => /[一-鿿]/.test(s || '');
+const squash = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9㐀-鿿]+/g, '');
 
-/** 用 AI 解析首页。images：首页截图路径（Claude Code / Codex 会看图，其它工具只看文字）。没有可用的 AI 时返回 null。 */
-async function aiFrontMeta(ai, front, { provider, figures, images } = {}) {
-  if (!ai || !ai.pickOrder().length) return null;
-  const ask = (imgs) => ai.completeJson({ label: '首页', system: SYSTEM, prompt: prompt(front, figures, !!(imgs && imgs.length)), provider, images: imgs, timeoutMs: 300000 });
-  let r, used = images && images.length ? images : null;
-  try { r = await ask(used); } catch (e) {
-    if (!used) throw e;
-    used = null;
-    r = await ask(null);   // 带图失败（老版本 CLI 不支持图片输入等）：只给文字再试一次
+/**
+ * 校验 AI 抽的题录：题名、作者要真的出现在首页文字里；DOI、年份格式要对。返回问题清单（空 = 通过）。
+ * 首页抽不出文字（扫描版）时只查格式。
+ */
+function checkBiblio(d, text) {
+  const probs = [];
+  const T = squash(text);
+  const hasText = T.length > 200;
+  if (!['en', 'zh'].includes(d.lang)) probs.push('lang 只能是 en 或 zh');
+  const title = str(d.title);
+  if (!title) probs.push('题名为空');
+  else if (hasText) {
+    const toks = hasZh(title) ? (title.match(/[㐀-鿿]{2}/g) || []) : title.toLowerCase().split(/[^a-z0-9]+/).filter(w => w.length > 2);
+    const hit = toks.filter(w => T.includes(squash(w))).length;
+    if (toks.length && hit / toks.length < 0.7) probs.push(`题名“${title.slice(0, 80)}”在首页文字里找不到，请照抄首页上的题名`);
   }
-  const d = r.data || {};
+  const authors = arr(d.authors);
+  if (!authors.length) probs.push('作者为空');
+  else if (hasText) {
+    const miss = authors.filter(a => {
+      const parts = hasZh(a) ? [a.replace(/\s+/g, '')] : a.split(/[\s.]+/).filter(w => w.length > 1);
+      const last = parts[parts.length - 1] || a;
+      return !T.includes(squash(last));
+    });
+    if (miss.length > authors.length / 2) probs.push(`这些作者在首页文字里找不到：${miss.slice(0, 5).join('、')}`);
+  }
+  const doi = str(d.doi).replace(/^https?:\/\/(dx\.)?doi\.org\//i, '').replace(/^doi:\s*/i, '');
+  if (doi) {
+    if (!/^10\.\d{4,9}\/\S+$/.test(doi)) probs.push(`DOI“${doi}”格式不对（应为 10.xxxx/…）`);
+    else if (hasText && !T.includes(squash(doi))) probs.push(`DOI“${doi}”在首页文字里找不到，看不到就留空`);
+  }
+  const y = str(d.year);
+  if (y) {
+    const n = +(y.match(/\d{4}/) || [0])[0];
+    if (!n || n < 1900 || n > new Date().getFullYear() + 1) probs.push(`年份“${y}”不合理`);
+  }
+  return probs;
+}
+
+function biblioTask(front, withImage, problems) {
+  return (withImage ? '附图是这篇论文 PDF 第一页的截图。\n' : '（这次没有截图，只有文字。）\n') +
+    `第一页抽出的文字：\n"""\n${String(front.text || '').slice(0, 9000)}\n"""\n` +
+    (problems && problems.length ? `\n你上一次给的结果有这些问题，请对照截图和文字逐项改正后重新输出完整 JSON：\n- ${problems.join('\n- ')}\n` : '') +
+    '\n按指令逐项核对，只输出 JSON。';
+}
+
+/**
+ * 第 1 步：题录。按设置的强模型顺序（默认 Claude Code[Opus] → Codex → Gemini）逐个试：
+ *   结果校验不过 → 把问题告诉同一个模型重做一次 → 还不过就换下一个；全部失败抛错（调用方退回规则识别，标成“待重新解析”）。
+ */
+async function aiBiblio(ai, front, { order, images, userDir, onStep } = {}) {
+  if (!order || !order.length) throw new Error('没有可用的强模型来抽题录（设置里“题录用哪些 AI”）');
+  const system = biblioPrompt(userDir);
+  const errors = [];
+  for (const { id, model } of order) {
+    const ask = async (problems) => {
+      let used = images && images.length ? images : null;
+      try {
+        return { r: await ai.completeJson({ label: '题录', system, prompt: biblioTask(front, !!used, problems), provider: id, model, noFallback: true, images: used, timeoutMs: 300000 }), used };
+      } catch (e) {
+        if (!used) throw e;
+        used = null;   // 带图失败（老版本 CLI 不支持图片输入等）：同一个模型只给文字再试
+        return { r: await ai.completeJson({ label: '题录', system, prompt: biblioTask(front, false, problems), provider: id, model, noFallback: true, timeoutMs: 300000 }), used };
+      }
+    };
+    try {
+      if (onStep) onStep(id, model);
+      let { r, used } = await ask(null);
+      let probs = checkBiblio(r.data || {}, front.text);
+      if (probs.length) {
+        ({ r, used } = await ask(probs));
+        probs = checkBiblio(r.data || {}, front.text);
+      }
+      if (probs.length) { errors.push(`${r.providerName}：${probs.join('；')}`); continue; }
+      return { data: r.data, provider: r.provider, providerName: r.providerName + (model ? `（${model}）` : ''), sawImage: !!(used && ['claude-code', 'codex'].includes(r.provider)) };
+    } catch (e) {
+      errors.push(e.message.slice(0, 200));
+    }
+  }
+  throw new Error('题录没抽成：' + errors.join('；'));
+}
+
+// ---------------------------------------------------------------- 第 2 步：首页正文整理 + 翻译（普通 AI 顺序即可）
+const BODY_SYSTEM = '你负责把论文首页正文整理成干净的阅读版，并给英文论文配中文意译。题录已经由上一步抽好，给你作参考。' +
+  '只依据给出的内容，不要编造。只输出 JSON。';
+
+function bodyPrompt(front, bib, figures, withImage) {
+  const zh = bib.lang === 'zh';
+  const figs = (figures || []).length
+    ? '\n论文里的图（编号：图题）：\n' + figures.map(f => `${f.n}: ${String(f.caption || '').slice(0, 200)}`).join('\n') + '\n' : '';
+  return (withImage ? '附图是这篇论文 PDF 第一页的截图，版面、分栏以截图为准；文字以下面抽出的为准。\n' : '') +
+    `已抽好的题录：${JSON.stringify({ lang: bib.lang, title: bib.title, abstract: bib.abstract, keywords: bib.keywords })}\n\n` +
+    `第一页抽出的文字：\n"""\n${String(front.text || '').slice(0, 9000)}\n"""\n${figs}\n` +
+    '把第一页整理成阅读版正文 body：从摘要、关键词之后开始（摘要和关键词不要重复），按版面顺序分段；' +
+    '去掉页眉、页脚、页码、版权声明、期刊名横幅、收稿/修回日期、作者简介、基金脚注；跨栏、跨页、断行切开的句子接起来，连字符断词合并；' +
+    '章节标题单独一条（type 为 h）；独立公式单独一条（type 为 eq，text 写 LaTeX，不带 $）；段内公式用 $...$ 写成 LaTeX。' +
+    (zh ? '这是中文论文：不翻译，zh 留空，titleZh、abstractZh 留空、keywordsZh 留空数组。\n'
+      : '这是英文论文：每条 body 都给 zh，写学术、通顺的中文意译，术语准确，公式原样保留；并给出题名、摘要、关键词的中文译文。\n') +
+    '输出 JSON：{"titleZh": "题名中文译文", "abstractZh": "摘要中文译文", "keywordsZh": ["关键词中文译文"], ' +
+    '"method": "方法类别的简短中文标签，例如 图神经网络、物理引导、综述", ' +
+    '"body": [{"type": "h|p|eq", "text": "原文", "zh": "中文意译"}, ...]' +
+    (figures && figures.length ? ', "coverFig": "最能代表本文方法的那张图的编号（优先选框架图、结构图、流程图，不要选算例系统图或结果曲线）"' : '') + '}';
+}
+
+/**
+ * 用 AI 解析首页，两步：① 题录（强模型 + 固定指令 + 校验）② 正文整理与翻译（普通顺序，失败不影响题录）。
+ * opts.order：frontAiOrder() 的结果；为空时返回 null（调用方用规则识别）。
+ */
+async function aiFrontMeta(ai, front, { provider, figures, images, order, userDir, onStep } = {}) {
+  if (!ai || !order || !order.length) return null;
+  const b = await aiBiblio(ai, front, { order, images, userDir, onStep });
+  const d = b.data || {};
   // 语言：AI 判断为主；AI 没说就看抽出的文字里中文多不多
   const zh = d.lang === 'zh' || (d.lang !== 'en' && front.meta && front.meta.lang === 'zh');
-  const body = (Array.isArray(d.body) ? d.body : []).map(b => ({
-    type: ['h', 'p', 'eq'].includes(b && b.type) ? b.type : 'p',
-    text: String((b && b.text) || '').trim(),
-    zh: zh ? '' : String((b && b.zh) || '').trim(),
-  })).filter(b => b.text).slice(0, 80);
-  return {
+  const bib = {
     lang: zh ? 'zh' : 'en',
     title: str(d.title), titleEn: zh ? str(d.titleEn) : '', affiliations: arr(d.affiliations).slice(0, 10),
     docType: ['journal', 'conference', 'thesis', 'other'].includes(d.docType) ? d.docType : '', school: str(d.school),
     authors: arr(d.authors), year: (str(d.year).match(/(19|20)\d{2}/) || [''])[0],
     journal: str(d.journal), volume: str(d.volume), issue: str(d.issue), pages: str(d.pages), fund: str(d.fund),
-    doi: str(d.doi).replace(/^https?:\/\/(dx\.)?doi\.org\//i, ''),
+    doi: str(d.doi).replace(/^https?:\/\/(dx\.)?doi\.org\//i, '').replace(/^doi:\s*/i, ''),
     abstract: str(d.abstract).replace(/^(abstract|摘\s*要)\W*/i, ''), keywords: arr(d.keywords).slice(0, 12),
-    keywordsZh: zh ? [] : arr(d.keywordsZh).slice(0, 12),
-    coverFig: str(String(d.coverFig == null ? '' : d.coverFig)).replace(/^(fig(ure)?\.?|图)\s*/i, ''),
-    titleZh: zh ? '' : str(d.titleZh), abstractZh: zh ? '' : str(d.abstractZh), method: str(d.method).slice(0, 16),
-    body, sawImage: !!(used && ['claude-code', 'codex'].includes(r.provider)),
-    provider: r.providerName,
+  };
+
+  // ② 正文整理 + 翻译
+  let e = {}, bodyBy = '';
+  if (onStep) onStep('body');
+  try {
+    const ask = (imgs) => ai.completeJson({ label: '首页正文', system: BODY_SYSTEM, prompt: bodyPrompt(front, bib, figures, !!(imgs && imgs.length)), provider, images: imgs, timeoutMs: 300000 });
+    let r;
+    try { r = await ask(images && images.length ? images : null); } catch (err) { if (!(images && images.length)) throw err; r = await ask(null); }
+    e = r.data || {};
+    bodyBy = r.providerName;
+  } catch (_) { /* 正文没整理成：首页只显示题录和摘要 */ }
+  const body = (Array.isArray(e.body) ? e.body : []).map(x => ({
+    type: ['h', 'p', 'eq'].includes(x && x.type) ? x.type : 'p',
+    text: String((x && x.text) || '').trim(),
+    zh: zh ? '' : String((x && x.zh) || '').trim(),
+  })).filter(x => x.text).slice(0, 80);
+  return {
+    ...bib,
+    keywordsZh: zh ? [] : arr(e.keywordsZh).slice(0, 12),
+    coverFig: str(String(e.coverFig == null ? '' : e.coverFig)).replace(/^(fig(ure)?\.?|图)\s*/i, ''),
+    titleZh: zh ? '' : str(e.titleZh), abstractZh: zh ? '' : str(e.abstractZh), method: str(e.method).slice(0, 16),
+    body, sawImage: b.sawImage,
+    provider: b.providerName, bodyProvider: bodyBy,
   };
 }
 
@@ -194,4 +308,4 @@ var c=document.getElementById('copied');c.style.display='block';setTimeout(funct
 </body></html>`;
 }
 
-module.exports = { aiFrontMeta, aiJournalInfo, buildFrontHtml };
+module.exports = { aiFrontMeta, aiJournalInfo, buildFrontHtml, frontAiOrder, parseFrontAi, checkBiblio, BUILTIN_PROMPT, DEFAULT_FRONT_AI, __biblioPrompt: biblioPrompt };

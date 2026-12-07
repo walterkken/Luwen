@@ -11,7 +11,7 @@ const names = ['state', 'pickPdfs', 'importPdfs', 'updatePaper', 'removePaper', 
   'openPdf', 'openHtmlInBrowser', 'reveal', 'exportHtml', 'lookupMetrics', 'setJournalMetrics',
   'addProject', 'renameProject', 'removeProject', 'setTagColor', 'removeTag', 'setPaperTags',
   'updateSettings', 'chooseLibraryDir', 'pythonStatus', 'installPython', 'openExternal',
-  'aiStatus', 'aiDetect', 'aiTest', 'aiLogin', 'setProjectArea', 'addArea', 'renameArea', 'removeArea', 'readMarks', 'saveMarks', 'copyText', 'saveText', 'annotate', 'copyImage', 'formulaLatex'];
+  'aiStatus', 'aiDetect', 'aiTest', 'aiLogin', 'setProjectArea', 'addArea', 'renameArea', 'removeArea', 'readMarks', 'saveMarks', 'copyText', 'saveText', 'annotate', 'copyImage', 'formulaLatex', 'editFrontPrompt'];
 
 const api = {};
 names.forEach(n => { api[n] = call(n); });

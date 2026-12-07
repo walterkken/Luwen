@@ -11,7 +11,7 @@ const { build, translationUnits } = require('./build-html');
 const workflow = require('./ai/workflow');
 const { classify } = require('./classify');
 const { pangu } = require('./translate');
-const { aiFrontMeta, aiJournalInfo, buildFrontHtml } = require('./frontpage');
+const { aiFrontMeta, aiJournalInfo, buildFrontHtml, frontAiOrder } = require('./frontpage');
 const { annotate } = require('./annotate');
 const buildAnnotated = require('./build-annotated');
 
@@ -40,6 +40,11 @@ class Pipeline {
   progress(id, stage, pct, message) {
     this.ctx.emit('job', { id, stage, pct, message });
   }
+
+  /** 题录用的强模型（设置“题录用哪些 AI”里已安装可用的） */
+  frontOrder() { return this.set.get('aiFrontPage') === false ? [] : frontAiOrder(this.ctx.ai, this.set.get('frontAi')); }
+  /** 用户自己改过的题录指令放在 <userData>/prompts/题录.md */
+  userDir() { return this.set.file ? path.dirname(this.set.file) : null; }
 
   pythonPath() {
     const d = python.detect(this.set.get('pythonPath'));
@@ -75,7 +80,9 @@ class Pipeline {
     }
 
     // ② 先放进文献库：界面马上能看到首页原图和“AI 正在解析”，解析完再换成整理好的 HTML
-    const useAi = this.set.get('aiFrontPage') !== false && !!(this.ctx.ai && this.ctx.ai.pickOrder().length);
+    // 强模型（Claude Code / Codex / Gemini）一个都用不了时，题录走规则识别 + Crossref，不交给本机小模型
+    const order = this.frontOrder();
+    const useAi = order.length > 0;
     lib.add({
       id, folder: tmpFolder, pdfName: path.basename(src), lang: m.lang === 'zh' ? 'zh' : 'en',
       title: m.title || path.basename(src, '.pdf'), titleZh: '', titleEn: '', authors: m.authors || [], affiliations: [],
@@ -104,7 +111,10 @@ class Pipeline {
       const figures = full ? full.blocks.filter(b => b.type === 'fig' && b.caption).map(b => ({ n: b.n, caption: b.caption, file: b.file })) : [];
       const img = ex.page && path.join(dir, ex.page);
       try {
-        am = await aiFrontMeta(this.ctx.ai, ex, { figures, images: img && fs.existsSync(img) ? [img] : null });
+        am = await aiFrontMeta(this.ctx.ai, ex, {
+          figures, images: img && fs.existsSync(img) ? [img] : null, order, userDir: this.userDir(),
+          onStep: (pid, model) => setMsg(pid === 'body' ? '整理首页正文' + (m.lang === 'zh' ? '' : '并翻译') : `抽题录（${pid}${model ? ' · ' + model : ''}，按固定指令，逐项校验）`, pid === 'body' ? 32 : 25),
+        });
       } catch (e) {
         this.progress(id, 'import', 35, 'AI 解析首页没成功，改用规则识别：' + e.message.slice(0, 80));
         lib.update(id, { frontError: e.message.slice(0, 300) });
@@ -154,7 +164,7 @@ class Pipeline {
       keywordsZh: (am && am.keywordsZh) || [],
       method: (am && am.method) || '',
       cover: ((am && am.coverFig && full && (full.blocks.find(b => b.type === 'fig' && String(b.n) === am.coverFig) || {}).file)) || (full && full.cover) || ex.thumb || '',
-      frontBy: am ? `AI：${am.provider}${am.sawImage ? '，看了首页截图' : ''}` : '规则识别',
+      frontBy: am ? `题录 AI：${am.provider}${am.sawImage ? '，看了首页截图' : ''}${am.bodyProvider && am.bodyProvider !== am.provider.replace(/（.*$/, '') ? `；正文 ${am.bodyProvider}` : ''}` : '规则识别',
       frontState: am ? 'done' : (useAi ? 'failed' : 'rules'), frontMsg: '', frontV: 2,
       nPara: full ? full.meta.n_para : null, nFig: full ? full.meta.n_fig : null, nTable: full ? full.meta.n_table : null,
       tags: am && am.method ? [am.method] : [],   // AI 给的方法类别，作为卡片上的小标签
@@ -252,8 +262,9 @@ class Pipeline {
     this.changed();
     try {
       const img = ex.page && path.join(dir, ex.page);
-      const am = await aiFrontMeta(this.ctx.ai, ex, { images: img && fs.existsSync(img) ? [img] : null });
-      if (!am) throw new Error('没检测到可用的 AI 工具');
+      const order = frontAiOrder(this.ctx.ai, this.set.get('frontAi'));
+      const am = await aiFrontMeta(this.ctx.ai, ex, { images: img && fs.existsSync(img) ? [img] : null, order, userDir: this.userDir() });
+      if (!am) throw new Error('没检测到可用的强模型（Claude Code / Codex / Gemini）来抽题录，可在设置“题录用哪些 AI”里调整');
       p = lib.get(id);
       const zh = am.lang === 'zh';
       const keep = (v, old) => (v && (!Array.isArray(v) || v.length) ? v : old);
@@ -265,7 +276,7 @@ class Pipeline {
         affiliations: keep(am.affiliations, p.affiliations || []), fund: am.fund || p.fund || '',
         journal: p.journal || am.journal, year: p.year || am.year,
         volume: p.volume || am.volume, issue: p.issue || am.issue, pages: p.pages || am.pages,
-        frontBy: `AI：${am.provider}${am.sawImage ? '，看了首页截图' : ''}`, frontState: 'done', frontMsg: '', frontV: 2, frontError: '',
+        frontBy: `题录 AI：${am.provider}${am.sawImage ? '，看了首页截图' : ''}`, frontState: 'done', frontMsg: '', frontV: 2, frontError: '',
       });
       fs.writeFileSync(path.join(dir, 'front-ai.json'), JSON.stringify({ body: am.body, provider: am.provider }, null, 1));
       p = lib.get(id);

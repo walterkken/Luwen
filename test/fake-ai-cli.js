@@ -14,6 +14,7 @@ process.stdin.on('end', () => {
     input = msg.message.content.filter(c => c.type === 'text').map(c => c.text).join('\n');
   }
   const sys = args[args.indexOf('--system-prompt') + 1] || '';
+  if (process.env.FAKE_LOG) require('fs').appendFileSync(process.env.FAKE_LOG, JSON.stringify({ sys: sys.slice(0, 30), model: args.includes('--model') ? args[args.indexOf('--model') + 1] : '' }) + '\n');
   let reply;
   if (/术语表/.test(sys) && /统一术语/.test(sys)) {
     reply = { terms: [{ en: 'transient stability assessment (TSA)', zh: '暂态稳定评估（TSA）' }, { en: 'rotor angle', zh: '功角' }] };
@@ -24,17 +25,25 @@ process.stdin.on('end', () => {
   } else if (/整体论证结构/.test(sys)) {
     reply = { skeleton: { problem: '暂态评估慢', thesis: '小网络可快速预测', evidence: '准确率 99%', rebuttal: '', conclusion: '可行' },
       claim: '假 AI：深度学习能快速评估暂态稳定', strongest: '数据清楚', weakest: '系统太小' };
-  } else if (/题录整理/.test(sys)) {
+  } else if (/题录整理员/.test(sys)) {
+    // 第 1 步：题录（固定指令）。FAKE_BIBLIO=bad-once：第一次给错题名，看程序会不会让它改；=bad：一直给错
+    const retry = /上一次给的结果有这些问题/.test(input);
+    const mode = process.env.FAKE_BIBLIO || '';
+    const bad = mode === 'bad' || (mode === 'bad-once' && !retry);
     if (/示例大学/.test(input)) reply = { lang: 'zh', title: '基于深度学习的电力系统暂态稳定玩具评估', authors: ['张三', '李四'], affiliations: ['示例大学电气工程学院', '样例研究院'],
       year: '2024', journal: '电网技术', docType: 'journal', doi: '', abstract: '本文研究电力系统暂态稳定评估。用一个小型网络预测故障后的功角轨迹。',
-      titleEn: 'A Toy Deep-Learning Assessment of Power System Transient Stability', abstractEn: 'This paper studies transient stability assessment.',
-      keywords: ['暂态稳定', '深度学习', '功角预测'], method: '深度学习', fund: '示例基金（12345）',
+      titleEn: 'A Toy Deep-Learning Assessment of Power System Transient Stability',
+      keywords: ['暂态稳定', '深度学习', '功角预测'], fund: '示例基金（12345）' };
+    else reply = { title: bad ? 'Hallucinated Title About Quantum Grids' : 'A Toy Study of Transient Stability Assessment with Deep Learning',
+      authors: ['Alice Example', 'Bob Sample'], year: '2025', journal: 'Journal of Examples', doi: bad ? 'not-a-doi' : '',
+      abstract: 'This paper studies transient stability assessment (TSA).', keywords: ['TSA', 'deep learning'], lang: 'en', saw: nImages,
+      evidence: { title: '截图顶部最大字号', model: args.includes('--model') ? args[args.indexOf('--model') + 1] : '' } };
+  } else if (/首页正文整理成干净的阅读版/.test(sys)) {
+    // 第 2 步：正文整理 + 翻译
+    if (/示例大学|"lang":"zh"/.test(input)) reply = { method: '深度学习',
       body: [{ type: 'h', text: '0 引言' }, { type: 'p', text: '暂态稳定评估是电力系统安全分析的核心问题。' }, { type: 'eq', text: '\\delta(t)=\\omega t' }] };
-    else
-    reply = { title: 'A Toy Study of Transient Stability Assessment with Deep Learning', authors: ['Alice Example', 'Bob Sample'], year: '2025',
-      journal: 'Journal of Examples', doi: '', abstract: 'This paper studies transient stability assessment (TSA).', keywords: ['TSA', 'deep learning'],
-      titleZh: '假 AI：深度学习暂态稳定评估的玩具研究', abstractZh: '本文研究暂态稳定评估（TSA）。', method: '深度学习',
-      keywordsZh: ['暂态稳定评估', '深度学习'], lang: 'en', saw: nImages,
+    else reply = { titleZh: '假 AI：深度学习暂态稳定评估的玩具研究', abstractZh: '本文研究暂态稳定评估（TSA）。', method: '深度学习',
+      keywordsZh: ['暂态稳定评估', '深度学习'],
       body: [{ type: 'h', text: 'I. Introduction', zh: '一、引言' }, { type: 'p', text: 'Transient stability matters ($x^2$).', zh: '暂态稳定很重要（$x^2$）。' }] };
   } else if (/期刊信息查询助手/.test(sys)) {
     if (!(args.includes('--tools') && args[args.indexOf('--tools') + 1] === 'WebSearch,WebFetch')) reply = { error: '没开联网工具' };

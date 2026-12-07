@@ -154,6 +154,9 @@ export function aiSectionHtml() {
       <div class="field"><label>AI 流程使用</label><select data-k="aiProvider">${opts.map(([k, v]) => `<option value="${k}" ${k === (s.aiProvider || 'auto') ? 'selected' : ''}>${esc(v)}</option>`).join('')}</select></div>
       <div class="field"><label>同时运行的 CLI 数</label><select data-k="aiCliConcurrency">${[1, 2, 3, 4].map(n => `<option ${+s.aiCliConcurrency === n ? 'selected' : ''}>${n}</option>`).join('')}</select></div>
     </div>
+    <div class="field"><label>导入时抽题录用哪些 AI（按顺序，冒号后写模型）</label><input type="text" data-k="frontAi" value="${esc(s.frontAi || 'claude-code:opus, codex, gemini')}" placeholder="claude-code:opus, codex, gemini">
+      <div class="help">题录（题名、作者、期刊、DOI、摘要…）只交给这里列的强模型，按固定指令抽取，程序再核对题名/作者是否真在首页上、DOI 和年份格式对不对；不对就让它改一次，再不对换下一个，都不行就用规则识别并标成“待重新解析”。本机小模型（Ollama、LM Studio）不参与这一步。
+      <button class="btn" id="editFrontPrompt" style="margin-left:6px">编辑题录指令</button> <button class="btn ghost" id="resetFrontPrompt">恢复默认指令</button></div></div>
     <label class="check"><input type="checkbox" data-k="aiGlossary" ${s.aiGlossary !== false ? 'checked' : ''}> 先让 AI 定术语表（全文译法一致，多一次调用）</label>
     <label class="check"><input type="checkbox" data-k="aiReview" ${s.aiReview !== false ? 'checked' : ''}> 翻译后校对：规则挑出数字/图号对不上、漏译的段，交给 AI 复核</label>
     <div class="help">“测试”会真的发一个很小的请求，确认登录有效。CLI 在一个空的临时文件夹里运行，不开放任何工具，看不到你的文件。
@@ -164,6 +167,10 @@ export function aiSectionHtml() {
 export function bindAiSection(view, rerender) {
   const w = view.querySelector('#aiWizard');
   if (w) w.onclick = () => maybeOnboardAi(true);
+  const ep = view.querySelector('#editFrontPrompt');
+  if (ep) ep.onclick = async () => { try { const f = await api.editFrontPrompt(false); toast('已打开题录指令：' + f + '。改完保存，下次导入就按新指令。'); } catch (e) { toast(e.message, { error: true }); } };
+  const rp = view.querySelector('#resetFrontPrompt');
+  if (rp) rp.onclick = async () => { try { await api.editFrontPrompt(true); toast('题录指令已恢复默认'); } catch (e) { toast(e.message, { error: true }); } };
   const b = view.querySelector('#aiRedetect');
   if (b) b.onclick = async () => { b.disabled = true; b.textContent = '检测中…'; try { state.ai = await api.aiDetect(); } finally { rerender(); } };
   view.querySelectorAll('[data-ailogin]').forEach(btn => btn.onclick = async () => {

@@ -162,6 +162,15 @@ function registerIpc() {
     const r = await dialog.showOpenDialog(win, { properties: ['openDirectory', 'createDirectory'] });
     return r.canceled ? null : r.filePaths[0];
   });
+  // 编辑题录指令：第一次把内置的 prompts/题录.md 复制到 userData/prompts/ 再打开；导入时优先用这份
+  handle('editFrontPrompt', async (reset) => {
+    const { BUILTIN_PROMPT } = require('./lib/frontpage');
+    const own = path.join(app.getPath('userData'), 'prompts', '题录.md');
+    fs.mkdirSync(path.dirname(own), { recursive: true });
+    if (reset || !fs.existsSync(own)) fs.copyFileSync(BUILTIN_PROMPT, own);
+    if (!reset) await shell.openPath(own);
+    return own;
+  });
   handle('pythonStatus', () => python.detect(settings.get('pythonPath')));
   handle('installPython', async () => {
     const d = python.detect(settings.get('pythonPath'));

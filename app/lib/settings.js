@@ -16,6 +16,7 @@ const DEFAULTS = {
   aiSetupDone: false,          // 第一次打开的“接入你自己的 AI”向导是否完成
   aiClassify: true,            // 放进文献夹的 PDF 用 AI 自动归类（不可用时按关键词）          // 首次检测到 AI 工具时是否已询问过用户
   aiFrontPage: true,           // 导入时让 AI 读首页抽题录、译标题摘要（全文等点“AI 整理全文”再做）
+  frontAi: 'claude-code:opus, codex, gemini',   // 导入时抽题录只用这些强模型（按顺序，冒号后是模型名）；本机小模型不参与这一步
   deeplKey: '',
   googleKey: '',
   anthropicKey: '',

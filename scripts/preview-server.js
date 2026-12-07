@@ -57,6 +57,7 @@ const API = {
   removeTag: (n) => { library.removeTag(n); changed(); return true; },
   async annotate(id, opts) { try { return await pipeline.annotatePaper(id, opts || {}); } finally { changed(); } },
   formulaLatex: (id, t) => 'x^2 % 预览里的假结果：' + String(t).slice(0, 20),
+  editFrontPrompt: () => '（预览）题录指令不能在浏览器里编辑',
   copyText: () => true, copyImage: () => true, saveText: (n) => '/tmp/' + n,
   readMarks: (id) => library.readMarks(id),
   saveMarks: (id, m) => library.saveMarks(id, m),
