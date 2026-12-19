@@ -337,9 +337,14 @@ def grow(rects, anchor, upward, gap):
     return out
 
 
+def _area(r):
+    # Rect.get_area() 在部分 PyMuPDF 版本里没有，自己算
+    return max(0.0, r.width) * max(0.0, r.height)
+
+
 def _inside(a, b, frac=.6):
-    i = a & b
-    return not i.is_empty and i.get_area() >= a.get_area() * frac
+    i = fitz.Rect(a) & b
+    return not i.is_empty and _area(i) >= _area(a) * frac
 
 
 # ---------------------------------------------------------------- 标题 / 公式

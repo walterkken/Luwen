@@ -258,9 +258,14 @@ class Pipeline {
     const ex = await python.frontPage(this.pythonPath(), path.join(dir, 'paper.pdf'), dir);
     lib.update(id, { frontState: 'parsing', frontMsg: '', frontImg: ex.page || ex.thumb || p.frontImg || '' });
     this.changed();
+    // 还没抽过图（比如导入时抽图失败）：先抽一次，好让 AI 挑封面
+    let full = null;
+    try { full = JSON.parse(fs.readFileSync(path.join(dir, 'extract.json'), 'utf8')); } catch (_) {}
+    if (!full) { try { full = await python.extract(this.pythonPath(), path.join(dir, 'paper.pdf'), dir); } catch (_) {} }
     try {
       const img = ex.page && path.join(dir, ex.page);
-      const am = await aiFrontMeta(this.ctx.ai, ex, { images: img && fs.existsSync(img) ? [img] : null });
+      const figures = full ? full.blocks.filter(b => b.type === 'fig' && b.caption).map(b => ({ n: b.n, caption: b.caption, file: b.file })) : [];
+      const am = await aiFrontMeta(this.ctx.ai, ex, { figures, images: img && fs.existsSync(img) ? [img] : null });
       if (!am) throw new Error('没检测到可用的 AI 工具');
       p = lib.get(id);
       const zh = am.lang === 'zh';
@@ -274,7 +279,11 @@ class Pipeline {
         journal: p.journal || am.journal, year: p.year || am.year,
         volume: p.volume || am.volume, issue: p.issue || am.issue, pages: p.pages || am.pages,
         frontBy: `AI：${am.provider}${am.sawImage ? '，看了首页截图' : ''}`, frontState: 'done', frontMsg: '', frontV: 2, frontError: '',
+        ...(full ? { nPara: full.meta.n_para, nFig: full.meta.n_fig, nTable: full.meta.n_table } : {}),
       });
+      // 封面还是首页截图时，换成 AI 挑的代表图（框架/结构/流程图），挑不出就用规则挑的
+      const coverFile = full && ((am.coverFig && (full.blocks.find(b => b.type === 'fig' && String(b.n) === am.coverFig) || {}).file) || full.cover);
+      if (coverFile && (!p.cover || /^front/.test(p.cover))) lib.update(id, { cover: coverFile });
       fs.writeFileSync(path.join(dir, 'front-ai.json'), JSON.stringify({ body: am.body, provider: am.provider }, null, 1));
       p = lib.get(id);
       if ((!p.metrics || (p.metrics.ai && !p.metrics.web)) && p.journal && !this.set.get('easyScholarKey')) {
