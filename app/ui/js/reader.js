@@ -68,8 +68,8 @@ export function readerToolbar() {
   const m = state.readerMode;
   const ready = p.status === 'ready';
   return `
-    <button class="btn ghost lib-btn" id="rLib" title="回到文献库（⌘E，或抓住顶部横条往下拉）">${icon('down')}<span>文献库</span></button>
-    <h1 style="font-size:15px;max-width:calc(50% - 240px)">${esc(p.titleZh || p.title || '')}</h1>
+    <button class="btn lib-btn" id="rLib" title="回到文献库（⌘E 或 Esc，也可以抓住顶部横条往下拉）">${icon('back')}<span>返回文献库</span><kbd>⌘E</kbd></button>
+    <h1 style="font-size:15px;max-width:max(120px, calc(50% - 420px));overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(p.titleZh || p.title || '')}</h1>
     <span class="spacer"></span>
     ${ready ? `<div class="seg center" id="rSeg">
       ${p.lang === 'zh' ? `<button data-m="zh" class="${['zh', 'both', 'en'].includes(m) ? 'on' : ''}" title="中文论文：原文就是中文，不用翻译">原文</button>` : `<button data-m="zh" class="${m === 'zh' ? 'on' : ''}">中文</button>

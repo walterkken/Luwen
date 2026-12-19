@@ -77,6 +77,7 @@ function registerIpc() {
     try { return await job; } finally { emit('changed', snapshot()); }
   });
   handle('reparseFront', async (id) => pipeline.reparseFront(id));
+  handle('classifyPaper', async (id) => pipeline.classifyPaper(id));
   handle('readHtml', (id, which) => {
     const p = library.get(id);
     if (which === 'front') return fs.readFileSync(path.join(library.paperDir(p), 'front.html'), 'utf8');

@@ -39,7 +39,7 @@ export function bindMapToolbar(tb) {
   tb.querySelector('#mmGroup').onclick = (e) => { const b = e.target.closest('[data-g]'); if (!b) return; localStorage.setItem('mapGroup', b.dataset.g); render(); };
   tb.querySelector('#mmFit').onclick = () => fit(true);
   const c = tb.querySelector('#mmCards'); if (c) c.onclick = () => { localStorage.setItem('projectView', 'cards'); go({ view: 'project', id: state.route.id }); };
-  tb.querySelector('#btnImport').onclick = () => importDialog(state.route.id || null);
+  tb.querySelector('#btnImport').onclick = () => importDialog(null);
 }
 
 // ---------------------------------------------------------------- 数据 → 树

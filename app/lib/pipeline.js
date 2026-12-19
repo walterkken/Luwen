@@ -194,11 +194,8 @@ class Pipeline {
     if (!opts.projectId && (opts.autoClassify || this.set.get('classifyOnImport') !== false)) {
       this.progress(id, 'import', 75, '自动归类');
       try {
-        const c = await classify(this.ctx, lib.get(id), { areaId: opts.areaId });
-        lib.update(id, { classified: { ...c, at: Date.now() } });
-        if (c.projectId) lib.update(id, { projects: [c.projectId] });
-        const pr = c.projectId && lib.snapshot().projects.find(x => x.id === c.projectId);
-        this.progress(id, 'import', 78, pr ? `归到“${pr.name}”（${c.method === 'ai' ? 'AI 判断' : '关键词'}）` : '没找到合适的课题，放进“其他”');
+        const { project } = await this.classifyPaper(id, { areaId: opts.areaId });
+        this.progress(id, 'import', 78, project ? `归到“${project.name}”` : '没找到合适的课题，放进“其他”');
       } catch (e) { this.progress(id, 'import', 78, '自动归类失败，放进“其他”：' + e.message.slice(0, 80)); }
     }
 
@@ -222,6 +219,16 @@ class Pipeline {
   }
 
   changed() { if (this.ctx.changed) this.ctx.changed(); }
+
+  /** 自动归类一篇论文：归到最像的课题（替换原来的课题）；归不了就清空课题，放进“其他” */
+  async classifyPaper(id, { areaId } = {}) {
+    const lib = this.lib;
+    const c = await classify(this.ctx, lib.get(id), { areaId });
+    lib.update(id, { classified: { ...c, at: Date.now() }, projects: c.projectId ? [c.projectId] : [] });
+    this.changed();
+    const project = c.projectId && lib.snapshot().projects.find(x => x.id === c.projectId);
+    return { ...c, project: project ? { id: project.id, name: project.name } : null };
+  }
 
   /** 写首页 HTML（front.html）：题录 + 摘要 + AI 整理的首页正文（front-ai.json） */
   writeFront(id) {

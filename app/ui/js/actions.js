@@ -25,10 +25,26 @@ export async function importPaths(paths, projectId, extra = {}) {
   const dup = res.filter(r => r.duplicate).length;
   const bad = res.filter(r => r.error);
   toast(`导入完成：新增 ${ok} 篇${dup ? `，${dup} 篇已在库中` : ''}${bad.length ? `，${bad.length} 篇失败` : ''}`, { key: 'import', error: !!bad.length });
+  // 告诉用户每篇归到了哪里
+  const where = (pp) => { const pr = (pp.projects || []).map(i => state.lib.projects.find(x => x.id === i)).find(Boolean); return pr ? `“${pr.name}”` : '“其他（未归类）”'; };
+  const added = res.filter(r => r.paper && !r.duplicate).map(r => r.paper);
+  if (added.length === 1) toast(`已归到${where(added[0])}。不对的话右键论文 → 重新自动归类，或在“加入项目”里改`);
+  else if (added.length > 1) {
+    const cnt = new Map(); added.forEach(pp => cnt.set(where(pp), (cnt.get(where(pp)) || 0) + 1));
+    toast('归类结果：' + [...cnt].map(([k, n]) => `${k} ${n} 篇`).join('，'));
+  }
   bad.forEach(b => toast(`${b.file.split(/[\\/]/).pop()}：${b.error}`, { error: true }));
   const first = res.find(r => r.paper);
   if (first) state.selected = first.paper.id;
   render();
+}
+
+export async function reclassify(id) {
+  toast('正在自动归类…', { key: 'cls-' + id, pct: 30 });
+  try {
+    const r = await api.classifyPaper(id);
+    toast(r.project ? `已归到“${r.project.name}”${r.reason ? '：' + r.reason : ''}` : '没找到合适的课题，放进了“其他（未归类）”', { key: 'cls-' + id });
+  } catch (e) { toast('自动归类失败：' + e.message, { key: 'cls-' + id, error: true }); }
 }
 
 export async function importDialog(projectId) {
@@ -87,6 +103,7 @@ export function paperMenu(id, x, y) {
     { label: p.status === 'ready' ? '重新生成…' : '其他生成方式…', action: () => generateMenu(id, x + 20, y + 20) },
     '-',
     { label: '编辑信息、标签、指标…', action: () => editPaper(id) },
+    { label: '重新自动归类', disabled: !projects.length, action: () => reclassify(id) },
     ...(projects.length ? [{ header: '加入项目' }] : []),
     ...projects.map(pr => ({ label: (inProj.has(pr.id) ? '✓ ' : '　') + pr.name, action: () => toggleProject(id, pr.id) })),
     { label: '　新建项目并加入…', action: async () => { const n = await prompt('新项目名称'); if (n) { const pr = await api.addProject(n); await toggleProject(id, pr.id); } } },

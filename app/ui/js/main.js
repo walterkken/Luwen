@@ -88,7 +88,7 @@ function initDrop() {
     if (!hasFiles(e)) return;
     depth++; dz.classList.add('on');
     const pr = (state.route.view === 'project' || state.route.view === 'map') && state.route.id ? state.lib.projects.find(p => p.id === state.route.id) : null;
-    $('dropHint').textContent = pr ? `会加入项目“${pr.name}”` : '加入“全部文献”';
+    $('dropHint').textContent = '按内容自动归类';
   });
   window.addEventListener('dragleave', (e) => { if (!hasFiles(e)) return; depth = Math.max(0, depth - 1); if (!depth) dz.classList.remove('on'); });
   let lastHint = '';
@@ -97,7 +97,7 @@ function initDrop() {
     e.preventDefault();
     const sh = shelfDropTarget(e.target);
     const pr = (state.route.view === 'project' || state.route.view === 'map') && state.route.id ? state.lib.projects.find(p => p.id === state.route.id) : null;
-    const hint = sh ? sh.label : pr ? `会加入项目“${pr.name}”` : '加入“全部文献”（拖到上方文献夹可自动归类）';
+    const hint = sh ? sh.label : '按内容自动归类（要指定课题，拖到上方对应的文献夹上）';
     if (hint !== lastHint) { $('dropHint').textContent = hint; lastHint = hint; }
     dz.classList.toggle('over-shelf', !!sh);
     document.querySelectorAll('#shelf .drop-on').forEach(x => x.classList.remove('drop-on'));
@@ -113,7 +113,7 @@ function initDrop() {
     document.querySelectorAll('#shelf .drop-on, #shelf.drop-on').forEach(x => x.classList.remove('drop-on'));
     const sh = shelfDropTarget(e.target);
     if (sh) return importPaths(paths, sh.projectId || null, { autoClassify: !!sh.autoClassify, areaId: sh.areaId || null });
-    importPaths(paths, (state.route.view === 'project' || state.route.view === 'map') ? state.route.id : null);
+    importPaths(paths, null, { autoClassify: true });   // 不管在哪个视图，都按内容自动归类；要指定课题就拖到上方的文献夹上
   });
 }
 

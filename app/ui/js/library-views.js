@@ -25,7 +25,7 @@ export function toolbarForList() {
 export function bindListToolbar(tb) {
   const s = tb.querySelector('#sortSel');
   if (s) s.onchange = () => { state.sort = s.value; render(); };
-  tb.querySelector('#btnImport').onclick = () => importDialog(state.route.view === 'project' ? state.route.id : null);
+  tb.querySelector('#btnImport').onclick = () => importDialog(null);
   const m = tb.querySelector('#btnMap');
   if (m) m.onclick = () => { localStorage.setItem('projectView', 'map'); go({ view: 'map', id: state.route.id }); };
 }
@@ -103,7 +103,7 @@ const flipped = new Set();
 // ---------------------------------------------------------------- 交互
 function bindEmpty(view) {
   const b = view.querySelector('#emptyImport');
-  if (b) b.onclick = () => importDialog(state.route.view === 'project' ? state.route.id : null);
+  if (b) b.onclick = () => importDialog(null);
 }
 
 function bindRows(view, sel, isCard) {
