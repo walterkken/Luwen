@@ -50,7 +50,7 @@ function renderLibrary() {
     } else {
       tb.innerHTML = toolbarForList(); bindListToolbar(tb);
       const scroll = key === lastViewKey ? view.scrollTop : 0;
-      if (r.view === 'project') renderCards(view); else renderTable(view);
+      if (['project', 'area', 'other', 'tag'].includes(r.view)) renderCards(view); else renderTable(view);
       view.scrollTop = scroll;
     }
   } finally { state.route = saved; }

@@ -6,6 +6,7 @@ import { esc, icon, popover, menu, debounce, toast } from './util.js';
 import { generate, generateMenu, engineLabel, aiActiveName } from './actions.js';
 import { initMarks } from './marks.js';
 import { initCopyTools } from './copytools.js';
+import { initPaperMap } from './papermap.js';
 import { STYLES, cite, citeKey } from './cite.js';
 
 let cur = { id: null, key: null, frame: null, toc: [] };
@@ -255,6 +256,7 @@ function setupFrame(frame, p) {
   doc.addEventListener('keydown', (e) => onKey(e));
   initMarks(frame, p);   // 读者自己的划线和批语
   initCopyTools(frame, p);  // 公式复制 LaTeX、图片复制到剪贴板
+  initPaperMap(frame, p).catch(() => {});   // 题目和摘要之间的 AI 思维导图
 }
 
 function setupAnnotated(frame) {

@@ -13,7 +13,7 @@ export function toolbarForList() {
   const title = r.view === 'all' ? '全部文献' : r.view === 'recent' ? '最近阅读'
     : r.view === 'project' ? (project(r.id) || {}).name : r.view === 'area' ? (area(r.id) || {}).name
     : r.view === 'other' ? '其他（未归类）' : r.view === 'tag' ? '标签：' + r.id : '';
-  const hint = r.view === 'area' ? '这个领域下所有课题的文献 · 左侧点 ▸ 展开课题' : r.view === 'project' ? '单击卡片看中文摘要，双击打开阅读' : '双击打开阅读 · 右键更多操作 · 可把文献拖到左侧项目';
+  const hint = ['area', 'project', 'other', 'tag'].includes(r.view) ? '单击卡片看中文摘要，双击打开阅读' : '双击打开阅读 · 右键更多操作 · 可把文献拖到左侧项目';
   return `<h1>${esc(title)}</h1><span class="sub">${list.length} 篇</span><span class="spacer"></span>
     <span class="hint">${hint}</span>
     ${r.view !== 'recent' ? `<select class="sortsel" id="sortSel">${Object.entries(SORTS).map(([k, v]) => `<option value="${k}" ${state.sort === k ? 'selected' : ''}>${v}</option>`).join('')}</select>` : ''}
@@ -73,7 +73,7 @@ export function renderTable(view) {
 export function renderCards(view) {
   const list = visiblePapers();
   if (!list.length) { view.innerHTML = emptyState(); bindEmpty(view); return; }
-  view.innerHTML = `<div class="cards">${list.map(p => {
+  const card = (p) => {
     const job = state.jobs[p.id];
     const st = job || p.status === 'generating' ? `翻译中 ${job ? Math.max(0, job.pct) : ''}%` : p.status === 'ready' ? '' : p.lang === 'zh' ? '中文' : '未翻译';
     const cover = p.cover ? `<img src="${api.fileUrl(p.folder, p.cover)}" alt="" loading="lazy" draggable="false">` : '<span class="noimg">无图</span>';
@@ -92,7 +92,16 @@ export function renderCards(view) {
           ${p.abstractZh ? `<p>${esc(p.abstractZh)}</p>` : `<div class="empty">还没有中文摘要。AI 翻译全文后会自动填上；也可以右键“编辑信息”手动写。</div>`}
         </div>
       </div></div>`;
-  }).join('')}</div>`;
+  };
+  // 领域：按课题分组，每组一个小标题
+  if (state.route.view === 'area') {
+    const prs = state.lib.projects.filter(pr => pr.areaId === state.route.id);
+    view.innerHTML = prs.map(pr => {
+      const ps = list.filter(p => (p.projects || []).includes(pr.id));
+      return ps.length ? `<div class="card-group"><h3 data-goproj="${pr.id}">${esc(pr.name)}<span>${ps.length} 篇</span></h3><div class="cards">${ps.map(card).join('')}</div></div>` : '';
+    }).join('');
+    view.querySelectorAll('[data-goproj]').forEach(h => h.onclick = () => go({ view: 'project', id: h.dataset.goproj }));
+  } else view.innerHTML = `<div class="cards">${list.map(card).join('')}</div>`;
   bindRows(view, '.card[data-id]', true);
 }
 const flipped = new Set();
