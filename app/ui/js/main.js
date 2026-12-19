@@ -11,7 +11,14 @@ import { initSheet, setReading, updatePeek } from './sheet.js';
 import { mapToolbar, bindMapToolbar, renderMap } from './mindmap.js';
 import { renderAiChip, maybeOnboardAi } from './ai-ui.js';
 import { paper } from './store.js';
-import { shelfDropTarget } from './shelf.js';
+// 拖 PDF 到侧栏：课题上 = 直接放进这个课题；领域上 = 在这个领域里自动归类；“其他”上 = 不归类
+function sidebarDropTarget(target) {
+  const b = target && target.closest && target.closest('#sidebar [data-proj], #sidebar [data-area]:not([data-noarea]), #sidebar [data-other]');
+  if (!b) return null;
+  if (b.dataset.proj) { const pr = state.lib.projects.find(x => x.id === b.dataset.proj); return { el: b, projectId: b.dataset.proj, label: `放进课题“${pr ? pr.name : ''}”` }; }
+  if (b.dataset.area) { const a = (state.lib.areas || []).find(x => x.id === b.dataset.area); return { el: b, autoClassify: true, areaId: b.dataset.area, label: `在“${a ? a.name : ''}”里自动归类` }; }
+  return { el: b, noClassify: true, label: '放进“其他（未归类）”' };
+}
 
 const $ = (id) => document.getElementById(id);
 let lastViewKey = '';
@@ -87,22 +94,18 @@ function initDrop() {
   window.addEventListener('dragenter', (e) => {
     if (!hasFiles(e)) return;
     depth++; dz.classList.add('on');
-    const pr = (state.route.view === 'project' || state.route.view === 'map') && state.route.id ? state.lib.projects.find(p => p.id === state.route.id) : null;
     $('dropHint').textContent = '按内容自动归类';
   });
-  window.addEventListener('dragleave', (e) => { if (!hasFiles(e)) return; depth = Math.max(0, depth - 1); if (!depth) dz.classList.remove('on'); });
+  window.addEventListener('dragleave', (e) => { if (!hasFiles(e)) return; depth = Math.max(0, depth - 1); if (!depth) { dz.classList.remove('on'); document.querySelectorAll('#sidebar .drop-target').forEach(x => x.classList.remove('drop-target')); } });
   let lastHint = '';
   window.addEventListener('dragover', (e) => {
     if (!hasFiles(e)) return;
     e.preventDefault();
-    const sh = shelfDropTarget(e.target);
-    const pr = (state.route.view === 'project' || state.route.view === 'map') && state.route.id ? state.lib.projects.find(p => p.id === state.route.id) : null;
-    const hint = sh ? sh.label : '按内容自动归类（要指定课题，拖到上方对应的文献夹上）';
+    const sh = sidebarDropTarget(e.target);
+    const hint = sh ? sh.label : '按内容自动归类（要指定课题，拖到左侧栏的课题上）';
     if (hint !== lastHint) { $('dropHint').textContent = hint; lastHint = hint; }
-    dz.classList.toggle('over-shelf', !!sh);
-    document.querySelectorAll('#shelf .drop-on').forEach(x => x.classList.remove('drop-on'));
-    const f = e.target.closest && e.target.closest('#shelf [data-dropfolder], #shelf');
-    if (f) f.classList.add('drop-on');
+    document.querySelectorAll('#sidebar .drop-target').forEach(x => x !== (sh && sh.el) && x.classList.remove('drop-target'));
+    if (sh) sh.el.classList.add('drop-target');
   });
   window.addEventListener('drop', async (e) => {
     if (!hasFiles(e)) return;
@@ -110,10 +113,10 @@ function initDrop() {
     const files = [...e.dataTransfer.files].filter(f => /\.pdf$/i.test(f.name));
     if (!files.length) return toast('只能导入 PDF 文件', { error: true });
     const paths = api.pathForFile ? files.map(f => api.pathForFile(f)) : await api.uploadFiles(files);
-    document.querySelectorAll('#shelf .drop-on, #shelf.drop-on').forEach(x => x.classList.remove('drop-on'));
-    const sh = shelfDropTarget(e.target);
-    if (sh) return importPaths(paths, sh.projectId || null, { autoClassify: !!sh.autoClassify, areaId: sh.areaId || null });
-    importPaths(paths, null, { autoClassify: true });   // 不管在哪个视图，都按内容自动归类；要指定课题就拖到上方的文献夹上
+    document.querySelectorAll('#sidebar .drop-target').forEach(x => x.classList.remove('drop-target'));
+    const sh = sidebarDropTarget(e.target);
+    if (sh) return importPaths(paths, sh.projectId || null, { autoClassify: !!sh.autoClassify, areaId: sh.areaId || null, noClassify: !!sh.noClassify });
+    importPaths(paths, null, { autoClassify: true });   // 不管在哪个视图，都按内容自动归类；要指定课题就拖到左侧栏的课题上
   });
 }
 

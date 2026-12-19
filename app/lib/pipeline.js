@@ -191,7 +191,7 @@ class Pipeline {
 
     // ⑦ 按首页信息（题名、关键词、期刊、摘要）自动归到“领域 → 课题”，归不了的留在“其他”（没有项目）。
     //    导入时已指定课题的不动；设置里关掉“导入时自动归类”且不是拖进文献夹的，也不动
-    if (!opts.projectId && (opts.autoClassify || this.set.get('classifyOnImport') !== false)) {
+    if (!opts.projectId && !opts.noClassify && (opts.autoClassify || this.set.get('classifyOnImport') !== false)) {
       this.progress(id, 'import', 75, '自动归类');
       try {
         const { project } = await this.classifyPaper(id, { areaId: opts.areaId });

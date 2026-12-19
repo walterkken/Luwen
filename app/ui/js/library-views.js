@@ -4,7 +4,6 @@ import { state, visiblePapers, projectNames, render, project, area, paper, go } 
 import { esc, icon, shortAuthors } from './util.js';
 import { badgesHtml } from './badges.js';
 import { openReader, paperMenu, generateMenu, importDialog, generate, aiActiveName } from './actions.js';
-import { shelfHtml, bindShelf } from './shelf.js';
 
 const SORTS = { year: '按年份排序', added: '按添加时间', title: '按标题', read: '按最近阅读' };
 
@@ -55,9 +54,8 @@ function emptyState() {
 export function renderTable(view) {
   const list = visiblePapers();
   // 首页（全部文献、没在搜索时）顶上是“文献夹”
-  const shelf = state.route.view === 'all' && !state.search ? shelfHtml() : '';
-  if (!list.length) { view.innerHTML = shelf + emptyState(); bindEmpty(view); bindShelf(view); return; }
-  view.innerHTML = shelf + `<div class="tablewrap"><table class="lib">
+  if (!list.length) { view.innerHTML = emptyState(); bindEmpty(view); return; }
+  view.innerHTML = `<div class="tablewrap"><table class="lib">
     <colgroup><col style="width:auto"><col style="width:120px"><col style="width:64px"><col style="width:150px"><col style="width:130px"><col style="width:118px"></colgroup>
     <thead><tr><th>标题</th><th>作者</th><th>年份</th><th>来源</th><th>项目</th><th>翻译</th></tr></thead>
     <tbody>${list.map(p => `<tr data-id="${p.id}" draggable="true" class="${state.selected === p.id ? 'sel' : ''}">
@@ -69,7 +67,6 @@ export function renderTable(view) {
       <td class="col-proj">${esc(projectNames(p))}</td>
       <td>${statusCell(p)}</td></tr>`).join('')}</tbody></table></div>`;
   bindRows(view, 'tr[data-id]');
-  bindShelf(view);
 }
 
 // ---------------------------------------------------------------- 卡片
