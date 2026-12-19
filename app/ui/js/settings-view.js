@@ -82,7 +82,6 @@ export function renderSettings(view) {
   </section>
 
   <section><h3>生成的阅读页</h3>
-    <div class="field"><label>课程信息（显示在页面顶部）</label><input type="text" data-k="courseInfo" value="${esc(s.courseInfo)}"></div>
   </section>
 
   <section><h3>PDF 解析引擎</h3>

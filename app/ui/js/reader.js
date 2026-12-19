@@ -20,8 +20,6 @@ body{background:var(--app-bg)!important;color:var(--app-text)}
 .top .kicker,.hint,.secnav{display:none!important}
 .top h1{color:var(--app-text);font-family:"New York","Lora","Songti SC",Georgia,serif;font-size:clamp(26px,3.2vw,36px)!important;line-height:1.2!important;font-weight:600;margin-bottom:14px!important}
 .meta{color:var(--app-text2)!important;font-size:14px!important}
-.meta .course{color:var(--app-text2)!important}
-.meta .course em{border-color:var(--app-line)!important}
 main{padding-bottom:120px!important}
 .sec-h{border-bottom:1px solid var(--app-line)!important;margin-top:46px!important}
 .sec-n{background:transparent!important;color:var(--app-accent)!important;width:auto!important;height:auto!important;font-size:21px!important;padding-right:2px}

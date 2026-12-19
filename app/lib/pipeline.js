@@ -495,7 +495,6 @@ class Pipeline {
       const html = build({
         dir, ex, tr,
         paper: { ...p, shortZh, engineName: isZh ? '中文原文（无需翻译）' : isAi && used.size ? `AI 流程（${[...used].join('、')}）` : ENGINE_NAMES[engine] },
-        courseInfo: this.set.get('courseInfo'),
       });
       // 旧文件删掉，写新文件
       if (p.html && fs.existsSync(path.join(dir, p.html))) fs.rmSync(path.join(dir, p.html));

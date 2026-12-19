@@ -40,7 +40,6 @@ const DEFAULTS = {
   annotationEngine: 'claude',  // 批注接口预留（未启用）
   easyScholarKey: '',
   pythonPath: '',              // 空 = 自动查找
-  courseInfo: '',
   translateAbstractOnImport: true,
   theme: 'auto',               // auto | light | dark
   readerFontScale: 1,

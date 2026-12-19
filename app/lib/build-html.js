@@ -134,7 +134,7 @@ function dataUri(dir, file) {
 
 const bi = (en, zh) => `<span class="l-en">${en}</span><span class="l-zh">${zh}</span>`;
 
-function build({ dir, ex, tr, paper, courseInfo }) {
+function build({ dir, ex, tr, paper }) {
   ACRONYMS = new Set();
   for (const b of ex.blocks) if (b.type === 'para') for (const m of String(b.text).replace(/\$[^$]*\$/g, ' ').matchAll(/\b[A-Z][A-Z0-9]{1,7}s?\b/g)) ACRONYMS.add(m[0].replace(/s$/, ''));
   const raw = (k, fallback) => (tr[k] != null && tr[k] !== '' ? tr[k] : fallback);
@@ -248,7 +248,6 @@ ${css}
 ${authors ? `<span>${esc(authors)}</span>` : ''}
 ${journal}
 ${paper.doi ? `<span>doi:${esc(paper.doi)}</span>` : ''}
-${courseInfo && !/待填写/.test(courseInfo) ? `<span class="course">课程信息：<em>${esc(courseInfo)}</em></span>` : ''}
 </div>
 <div class="hint"><span>默认显示英文原文。点击任意一段，可在英文与中文之间切换；也可一键切换全文。</span><button class="langbtn" id="langAll" type="button">全部切换为中文</button></div>
 </div></div>
