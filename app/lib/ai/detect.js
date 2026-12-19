@@ -92,7 +92,16 @@ async function detect(settings = {}) {
       if (!file) return { ...base, installed: false };
       const v = await run(file, ['--version'], { env });
       const version = cleanVersion(v.stdout || v.stderr);
-      return { ...base, installed: true, path: file, version: version.slice(0, 60), runnable: v.ok, ...(bundled ? { bundled: true, note: '用的是 Claude 桌面版自带的 Claude Code。' + base.note } : {}) };
+      // 有本地登录状态命令的（Codex）顺便查一下：没登录就标出来，调度时直接跳过
+      let loggedIn;
+      if (t.statusArgs && v.ok) {
+        const s = await run(file, t.statusArgs, { env });
+        const txt = s.stdout + '\n' + s.stderr;
+        loggedIn = t.loggedOutRe && t.loggedOutRe.test(txt) ? false : s.ok && t.loggedInRe.test(txt) ? true : s.ok ? undefined : false;
+      }
+      return { ...base, installed: true, path: file, version: version.slice(0, 60), runnable: v.ok,
+        ...(loggedIn !== undefined ? { loggedIn } : {}),
+        ...(bundled ? { bundled: true, note: (t.bundledNote || '用的是桌面版自带的命令行工具。') + base.note } : {}) };
     }
     if (t.probe) {
       const bin = (t.bins || []).map(b => which(b, PATH)).find(Boolean) || '';
