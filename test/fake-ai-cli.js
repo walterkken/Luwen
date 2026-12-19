@@ -43,6 +43,17 @@ process.stdin.on('end', () => {
       : { if: '3.1', ifYear: '2024', jcr: 'Q1', cas: '工程技术2区', scie: 'SCIE', publisher: 'Example Press', sources: [{ url: 'https://example.org/joe', title: 'Journal of Examples', fields: ['if', 'jcr'] }] };
   } else if (/整理文献库/.test(sys)) {
     reply = { project: /stability assessment/i.test(input) ? 2 : 0, reason: '假 AI：按关键词' };
+  } else if (/排版校对员/.test(sys) && !/数学/.test(sys)) {
+    // MinerU 文字校对：断段都接、杂质都删、断词去掉连字符
+    const ids = (k) => [...input.matchAll(new RegExp('"id":"(' + k + '\\d+)"', 'g'))].map(m => m[1]);
+    reply = { joins: ids('j').map(id => ({ id, merge: true })), noise: ids('n').map(id => ({ id, drop: true })),
+      hyphens: [...input.matchAll(/"id":"(h\d+)","piece":"(\w+)- (\w+)"/g)].map(m => ({ id: m[1], fix: m[2] + m[3] })) };
+  } else if (/数学排版校对员/.test(sys)) {
+    // 公式校对：第一张改掉，其余没问题；没收到图就报错
+    if (!nImages) reply = { error: '没收到图片' };
+    else reply = { eqs: Array.from({ length: nImages }, (_, i) => (i === 0 ? { i, ok: false, latex: 'x^{2}+1' } : { i, ok: true })) };
+  } else if (/表格校对员/.test(sys)) {
+    reply = nImages ? { ok: false, html: '<table><tr><td>a</td><td>b</td></tr><tr><td>1</td><td>2</td></tr></table>' } : { error: '没收到图片' };
   } else if (/你是校对/.test(sys)) {
     const items = JSON.parse(input);
     reply = { fixed: items.map(x => ({ i: x.i, zh: x.zh + '（已校对）' })) };

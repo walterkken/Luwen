@@ -85,7 +85,7 @@ function registerIpc() {
     library.update(id, { lastRead: Date.now() });
     return fs.readFileSync(path.join(library.paperDir(p), p.html), 'utf8');
   });
-  handle('readExtract', (id) => JSON.parse(fs.readFileSync(path.join(library.paperDir(id), 'extract.json'), 'utf8')));
+  handle('readExtract', (id) => require('./lib/proofread').loadExtract(library.paperDir(id)));
   handle('openPdf', (id) => shell.openPath(path.join(library.paperDir(id), 'paper.pdf')));
   handle('openHtmlInBrowser', (id, which) => { const p = library.get(id); return shell.openPath(path.join(library.paperDir(p), which === 'annotated' ? p.annotated : p.html)); });
   handle('reveal', (id) => shell.showItemInFolder(path.join(library.paperDir(id), 'paper.pdf')));

@@ -146,6 +146,11 @@ class AiHub {
       order = order.filter(id => byId(id).web);
       if (!order.length) throw new Error('需要联网搜索，但没检测到可用的 Claude Code 或 Codex');
     }
+    // 要看图的任务（公式、表格截图校对）只交给能收图片的工具
+    if (opts.vision) {
+      order = order.filter(id => byId(id).vision);
+      if (!order.length) throw new Error('需要看图，但没检测到可用的 Claude Code 或 Codex');
+    }
     if (!order.length) throw new Error('没检测到可用的 AI 工具。请安装并登录 Claude Code / Codex / Gemini CLI 之一，或在设置里填一个 API Key，或打开 Ollama。');
     const errors = [];
     for (const id of order.slice(0, opts.noFallback ? 1 : 3)) {

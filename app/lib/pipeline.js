@@ -14,6 +14,7 @@ const { pangu } = require('./translate');
 const { aiFrontMeta, aiJournalInfo, buildFrontHtml } = require('./frontpage');
 const { annotate } = require('./annotate');
 const buildAnnotated = require('./build-annotated');
+const proof = require('./proofread');
 
 const sha = (s) => crypto.createHash('sha1').update(s).digest('hex').slice(0, 16);
 
@@ -326,7 +327,7 @@ class Pipeline {
     const prog = (pct, msg) => this.progress(id, 'annotate', pct, 'AI 批注 ' + msg);
     try {
       prog(2, '准备');
-      const ex = JSON.parse(fs.readFileSync(path.join(dir, 'extract.json'), 'utf8'));
+      const ex = proof.loadExtract(dir);   // 带上 MinerU 的 AI 校对结果，和翻译时用的一致
       // 中文意译：用整理全文时的翻译缓存
       let cache = {};
       try { cache = JSON.parse(fs.readFileSync(path.join(dir, 'translation.json'), 'utf8')); } catch (_) {}
@@ -368,11 +369,13 @@ class Pipeline {
       const exFile = path.join(dir, 'extract.json');
       const readEx = () => { try { return JSON.parse(fs.readFileSync(exFile, 'utf8')); } catch (_) { return null; } };
       let ex = readEx();
-      const wantMinerU = (opts.parser || this.set.get('parser')) === 'mineru';
+      // 解析引擎：auto = 装了 MinerU 就用它，没装用 PyMuPDF
+      const parser = opts.parser || this.set.get('parser') || 'auto';
+      const wantMinerU = parser === 'mineru' || (parser === 'auto' && !!python.mineruPython(this.set.get('mineruPython')));
       if (wantMinerU && (opts.reextract || !ex || (ex.meta && ex.meta.parser) !== 'mineru')) {
         const mpy = python.mineruPython(this.set.get('mineruPython'));
         if (!mpy) {
-          this.progress(id, 'generate', 5, '没找到 MinerU 环境，改用 PyMuPDF 解析');
+          if (parser === 'mineru') this.progress(id, 'generate', 5, '没找到 MinerU 环境，改用 PyMuPDF 解析');
         } else {
           this.progress(id, 'generate', 4, 'MinerU 本地解析中（每页数秒，首次加载模型较慢）');
           try {
@@ -388,8 +391,25 @@ class Pipeline {
         await python.extract(this.pythonPath(), path.join(dir, 'paper.pdf'), dir);
         ex = readEx();
       }
+      // MinerU 结果交给 AI 校对：断段、页眉页脚、断词；能看图的工具再对照截图核对公式和表格
+      let proofInfo = null;
+      if (proof.wanted(ex) && this.set.get('aiProofread') !== false) {
+        try {
+          const r = await proof.proofread(this.ctx.ai, ex, dir, {
+            provider: opts.provider, title: p.title, redo: !!opts.reproof,
+            onProgress: (pct, msg) => this.progress(id, 'generate', 6 + Math.round(pct * 0.03), 'AI 校对解析结果：' + msg),
+          });
+          ex = r.ex;
+          proofInfo = r.pr.summary;
+          this.progress(id, 'generate', 9, 'AI 校对解析结果：' + proof.summaryText(proofInfo));
+        } catch (e) {
+          this.progress(id, 'generate', 9, 'AI 校对没做成（不影响翻译）：' + e.message.slice(0, 120));
+        }
+      } else {
+        ex = proof.loadExtract(dir);       // 关了校对：仍沿用以前做过的校对结果
+      }
       // 导入时只扫了首页：全文解析后补上图表数和封面（框架图优先）
-      const upd = { nPara: ex.meta.n_para ?? p.nPara, nFig: ex.meta.n_fig ?? p.nFig, nTable: ex.meta.n_table ?? p.nTable };
+      const upd = { ...(proofInfo ? { proofread: proofInfo } : {}), nPara: ex.meta.n_para ?? p.nPara, nFig: ex.meta.n_fig ?? p.nFig, nTable: ex.meta.n_table ?? p.nTable };
       if (ex.cover && (!p.cover || p.cover === 'front.jpg')) upd.cover = ex.cover;
       lib.update(id, upd);
       const units = translationUnits(ex, p);
