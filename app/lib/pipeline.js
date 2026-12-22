@@ -5,6 +5,7 @@ const crypto = require('crypto');
 
 const python = require('./python');
 const crossref = require('./crossref');
+const refs = require('./refs');
 const metrics = require('./metrics');
 const { translate, ENGINE_NAMES } = require('./translate');
 const { build, translationUnits } = require('./build-html');
@@ -169,6 +170,7 @@ class Pipeline {
     patch.folder = folder;
     patch.metrics = this.journalMetricsCached(patch);
     lib.update(id, patch);
+    if (cr) refs.save(lib, id, cr.references);   // 参考文献列表，文献星云图连线用
     if (am) { try { fs.writeFileSync(path.join(lib.dir, folder, 'front-ai.json'), JSON.stringify({ body: am.body, provider: am.provider }, null, 1)); } catch (_) {} }
     if (patch.tags.length) lib.setPaperTags(id, patch.tags);   // 新标签登记颜色
     this.writeFront(id);

@@ -29,7 +29,19 @@ function fromMessage(m) {
     type: m.type || '',
     issn: (m.ISSN || [])[0] || '',
     abstractCrossref: stripJats(m.abstract),
+    references: (m.reference || []).map(fromReference).filter(r => r.d || r.t),
   };
+}
+
+/** 参考文献条目，字段名取短是因为一篇有几十上百条：d=DOI t=题名 y=年份 a=第一作者 */
+function fromReference(r) {
+  const out = {};
+  if (r.DOI) out.d = r.DOI.toLowerCase();
+  const t = stripJats(r['article-title'] || r['volume-title'] || r.unstructured).slice(0, 240);
+  if (t) out.t = t;
+  if (r.year) out.y = r.year;
+  if (r.author) out.a = r.author;
+  return out;
 }
 
 async function byDoi(doi) {

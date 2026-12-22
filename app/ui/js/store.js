@@ -17,7 +17,6 @@ export const state = {
   readerId: null,                        // 阅读页里打开着的文献（回到文献库后仍保留，可“继续阅读”）
   readerFrom: null,                      // 进入阅读前所在的文献库视图
   ai: null,                              // 本机 AI 工具探测结果（lib/ai）
-  mapCollapsed: {},                      // 脉络图里收起的节点
 };
 
 const subs = new Set();

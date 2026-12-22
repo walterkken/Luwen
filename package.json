@@ -10,7 +10,8 @@
     "test": "node --test test/*.test.js",
     "dist:mac": "electron-builder --mac",
     "dist:win": "electron-builder --win",
-    "build:py": "python3 -m PyInstaller --noconfirm --onedir --name litreader-pdf --distpath dist-py --workpath build-py --specpath build-py --paths python --exclude-module numpy --exclude-module pandas --exclude-module tkinter python/pdftool.py"
+    "build:py": "python3 -m PyInstaller --noconfirm --onedir --name litreader-pdf --distpath dist-py --workpath build-py --specpath build-py --paths python --exclude-module numpy --exclude-module pandas --exclude-module tkinter python/pdftool.py",
+    "build:vendor": "node scripts/vendor/build.js"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.14.0",
@@ -18,7 +19,12 @@
   },
   "devDependencies": {
     "electron": "^45.0.0",
-    "electron-builder": "^26.0.12"
+    "electron-builder": "^26.0.12",
+    "esbuild": "^0.28.2",
+    "graphology": "^0.26.0",
+    "graphology-communities-louvain": "^2.0.2",
+    "graphology-layout-forceatlas2": "^0.10.1",
+    "graphology-layout-noverlap": "^0.4.2"
   },
   "build": {
     "appId": "io.github.walterkken.luwen",

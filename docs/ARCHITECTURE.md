@@ -26,7 +26,10 @@ app/
     js/store.js      全局状态
     js/sheet.js      管理 ⇄ 阅读 的拉动手势和动画
     js/library-views.js   表格、卡片
-    js/mindmap.js    脉络图（思维导图）
+    js/nebula.js     文献星云图：画布和交互
+    js/nebula-graph.js    星云图的数据层：论文关系、ForceAtlas2 布局、Louvain 社群、GEXF（纯函数）
+    js/reading-log.js     记录阅读次数和时间，决定星星亮度
+    vendor/          打包好的第三方图算法（npm run build:vendor 生成）
     js/reader.js     阅读器（iframe + 皮肤）
     js/ai-ui.js      AI 状态点、首次检测提示、设置页“AI 工具”
     js/settings-view.js / sidebar.js / actions.js / util.js / badges.js / api.js
@@ -57,6 +60,6 @@ paper.pdf ──(python 本地解析)──► extract.json
 
 ## 界面：两种模式
 
-- `#app` 是管理模式（侧边栏 + 表格/卡片/脉络图/设置），`#readerSheet` 是盖在上面的阅读页。
+- `#app` 是管理模式（侧边栏 + 表格/卡片/星云图/设置），`#readerSheet` 是盖在上面的阅读页。
 - `body.reading` 决定终点，CSS 变量 `--pull`（0…1）决定中间状态；`sheet.js` 在拖动时实时改 `--pull`，松手后按距离和速度决定打开还是收回。
 - 回到文献库时阅读页不销毁（iframe 保留），所以“继续阅读”是瞬间回到原来的位置。

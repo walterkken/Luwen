@@ -97,6 +97,13 @@ class Library {
     return p;
   }
 
+  /** 累计阅读次数和时间（界面的 reading-log.js 上报） */
+  addReading(id, { seconds = 0, visit = false }) {
+    const p = this.get(id);
+    if (!p) return null;
+    return this.update(id, { readSec: (p.readSec || 0) + Math.max(0, Math.round(+seconds || 0)), readCount: (p.readCount || 0) + (visit ? 1 : 0) });
+  }
+
   remove(id, deleteFiles) {
     const p = this.get(id);
     if (!p) return;

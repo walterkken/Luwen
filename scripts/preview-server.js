@@ -12,6 +12,7 @@ const { Library } = require('../app/lib/library');
 const { Pipeline } = require('../app/lib/pipeline');
 const python = require('../app/lib/python');
 const { AiHub } = require('../app/lib/ai');
+const refs = require('../app/lib/refs');
 
 const PORT = +process.env.PORT || 5178;
 const UI = path.join(__dirname, '..', 'app', 'ui');
@@ -58,6 +59,10 @@ const API = {
   async annotate(id, opts) { try { return await pipeline.annotatePaper(id, opts || {}); } finally { changed(); } },
   formulaLatex: (id, t) => 'x^2 % 预览里的假结果：' + String(t).slice(0, 20),
   copyText: () => true, copyImage: () => true, saveText: (n) => '/tmp/' + n,
+  logReading: (id, r) => { library.addReading(id, r || {}); return true; },
+  idleSeconds: () => 0,
+  readRefs: () => refs.readAll(library),
+  fetchRefs: () => refs.fetchMissing(library, (i, n) => emit('refs', { done: i, total: n })),
   readMarks: (id) => library.readMarks(id),
   saveMarks: (id, m) => library.saveMarks(id, m),
   setPaperTags: (id, t) => { library.setPaperTags(id, t); changed(); return true; },
