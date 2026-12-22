@@ -33,12 +33,13 @@ const DEFAULTS = {
   customBase: '',
   customModel: '',
   customKey: '',
-  parser: 'pymupdf',           // PDF 解析：pymupdf（规则） | mineru（本地模型）
+  parser: 'auto',              // PDF 解析：auto（装了 MinerU 就用它）| pymupdf（规则）| mineru（本地模型）
+  parserChosen: false,         // 用户自己在设置里选过解析引擎（没选过的老用户从 pymupdf 升级成 auto）
+  aiProofread: true,           // MinerU 解析后让 AI 校对断段、页眉页脚、断词，并对照截图核对公式和表格
   mineruPython: '',            // 空 = ~/.litreader/mineru-env/bin/python
   annotationEngine: 'claude',  // 批注接口预留（未启用）
   easyScholarKey: '',
   pythonPath: '',              // 空 = 自动查找
-  courseInfo: '',
   translateAbstractOnImport: true,
   theme: 'auto',               // auto | light | dark
   readerFontScale: 1,
@@ -68,6 +69,8 @@ class Settings {
     this.file = file;
     this.data = { ...DEFAULTS };
     try { Object.assign(this.data, JSON.parse(fs.readFileSync(file, 'utf8'))); } catch (_) { /* 第一次运行 */ }
+    // 老版本默认 pymupdf 且会写进 settings.json：用户没自己选过就升级成 auto
+    if (this.data.parser === 'pymupdf' && !this.data.parserChosen) this.data.parser = 'auto';
     // 没设过文献库，或者设的是默认的 ~/Documents 但那里是空的、别处已有文献库（老版本默认放在外接盘上）→ 用已有的
     const cur = this.data.libraryDir;
     if (!cur || (path.resolve(cur) === path.resolve(DOCS_LIB) && !hasLib(cur) && !process.env.LITREADER_LIBRARY)) {

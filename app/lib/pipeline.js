@@ -14,6 +14,7 @@ const { pangu } = require('./translate');
 const { aiFrontMeta, aiJournalInfo, buildFrontHtml } = require('./frontpage');
 const { annotate } = require('./annotate');
 const buildAnnotated = require('./build-annotated');
+const proof = require('./proofread');
 
 const sha = (s) => crypto.createHash('sha1').update(s).digest('hex').slice(0, 16);
 
@@ -190,14 +191,11 @@ class Pipeline {
 
     // ⑦ 按首页信息（题名、关键词、期刊、摘要）自动归到“领域 → 课题”，归不了的留在“其他”（没有项目）。
     //    导入时已指定课题的不动；设置里关掉“导入时自动归类”且不是拖进文献夹的，也不动
-    if (!opts.projectId && (opts.autoClassify || this.set.get('classifyOnImport') !== false)) {
+    if (!opts.projectId && !opts.noClassify && (opts.autoClassify || this.set.get('classifyOnImport') !== false)) {
       this.progress(id, 'import', 75, '自动归类');
       try {
-        const c = await classify(this.ctx, lib.get(id), { areaId: opts.areaId });
-        lib.update(id, { classified: { ...c, at: Date.now() } });
-        if (c.projectId) lib.update(id, { projects: [c.projectId] });
-        const pr = c.projectId && lib.snapshot().projects.find(x => x.id === c.projectId);
-        this.progress(id, 'import', 78, pr ? `归到“${pr.name}”（${c.method === 'ai' ? 'AI 判断' : '关键词'}）` : '没找到合适的课题，放进“其他”');
+        const { project } = await this.classifyPaper(id, { areaId: opts.areaId });
+        this.progress(id, 'import', 78, project ? `归到“${project.name}”` : '没找到合适的课题，放进“其他”');
       } catch (e) { this.progress(id, 'import', 78, '自动归类失败，放进“其他”：' + e.message.slice(0, 80)); }
     }
 
@@ -221,6 +219,16 @@ class Pipeline {
   }
 
   changed() { if (this.ctx.changed) this.ctx.changed(); }
+
+  /** 自动归类一篇论文：归到最像的课题（替换原来的课题）；归不了就清空课题，放进“其他” */
+  async classifyPaper(id, { areaId } = {}) {
+    const lib = this.lib;
+    const c = await classify(this.ctx, lib.get(id), { areaId });
+    lib.update(id, { classified: { ...c, at: Date.now() }, projects: c.projectId ? [c.projectId] : [] });
+    this.changed();
+    const project = c.projectId && lib.snapshot().projects.find(x => x.id === c.projectId);
+    return { ...c, project: project ? { id: project.id, name: project.name } : null };
+  }
 
   /** 写首页 HTML（front.html）：题录 + 摘要 + AI 整理的首页正文（front-ai.json） */
   writeFront(id) {
@@ -250,9 +258,14 @@ class Pipeline {
     const ex = await python.frontPage(this.pythonPath(), path.join(dir, 'paper.pdf'), dir);
     lib.update(id, { frontState: 'parsing', frontMsg: '', frontImg: ex.page || ex.thumb || p.frontImg || '' });
     this.changed();
+    // 还没抽过图（比如导入时抽图失败）：先抽一次，好让 AI 挑封面
+    let full = null;
+    try { full = JSON.parse(fs.readFileSync(path.join(dir, 'extract.json'), 'utf8')); } catch (_) {}
+    if (!full) { try { full = await python.extract(this.pythonPath(), path.join(dir, 'paper.pdf'), dir); } catch (_) {} }
     try {
       const img = ex.page && path.join(dir, ex.page);
-      const am = await aiFrontMeta(this.ctx.ai, ex, { images: img && fs.existsSync(img) ? [img] : null });
+      const figures = full ? full.blocks.filter(b => b.type === 'fig' && b.caption).map(b => ({ n: b.n, caption: b.caption, file: b.file })) : [];
+      const am = await aiFrontMeta(this.ctx.ai, ex, { figures, images: img && fs.existsSync(img) ? [img] : null });
       if (!am) throw new Error('没检测到可用的 AI 工具');
       p = lib.get(id);
       const zh = am.lang === 'zh';
@@ -266,7 +279,11 @@ class Pipeline {
         journal: p.journal || am.journal, year: p.year || am.year,
         volume: p.volume || am.volume, issue: p.issue || am.issue, pages: p.pages || am.pages,
         frontBy: `AI：${am.provider}${am.sawImage ? '，看了首页截图' : ''}`, frontState: 'done', frontMsg: '', frontV: 2, frontError: '',
+        ...(full ? { nPara: full.meta.n_para, nFig: full.meta.n_fig, nTable: full.meta.n_table } : {}),
       });
+      // 封面还是首页截图时，换成 AI 挑的代表图（框架/结构/流程图），挑不出就用规则挑的
+      const coverFile = full && ((am.coverFig && (full.blocks.find(b => b.type === 'fig' && String(b.n) === am.coverFig) || {}).file) || full.cover);
+      if (coverFile && (!p.cover || /^front/.test(p.cover))) lib.update(id, { cover: coverFile });
       fs.writeFileSync(path.join(dir, 'front-ai.json'), JSON.stringify({ body: am.body, provider: am.provider }, null, 1));
       p = lib.get(id);
       if ((!p.metrics || (p.metrics.ai && !p.metrics.web)) && p.journal && !this.set.get('easyScholarKey')) {
@@ -326,7 +343,7 @@ class Pipeline {
     const prog = (pct, msg) => this.progress(id, 'annotate', pct, 'AI 批注 ' + msg);
     try {
       prog(2, '准备');
-      const ex = JSON.parse(fs.readFileSync(path.join(dir, 'extract.json'), 'utf8'));
+      const ex = proof.loadExtract(dir);   // 带上 MinerU 的 AI 校对结果，和翻译时用的一致
       // 中文意译：用整理全文时的翻译缓存
       let cache = {};
       try { cache = JSON.parse(fs.readFileSync(path.join(dir, 'translation.json'), 'utf8')); } catch (_) {}
@@ -368,11 +385,13 @@ class Pipeline {
       const exFile = path.join(dir, 'extract.json');
       const readEx = () => { try { return JSON.parse(fs.readFileSync(exFile, 'utf8')); } catch (_) { return null; } };
       let ex = readEx();
-      const wantMinerU = (opts.parser || this.set.get('parser')) === 'mineru';
+      // 解析引擎：auto = 装了 MinerU 就用它，没装用 PyMuPDF
+      const parser = opts.parser || this.set.get('parser') || 'auto';
+      const wantMinerU = parser === 'mineru' || (parser === 'auto' && !!python.mineruPython(this.set.get('mineruPython')));
       if (wantMinerU && (opts.reextract || !ex || (ex.meta && ex.meta.parser) !== 'mineru')) {
         const mpy = python.mineruPython(this.set.get('mineruPython'));
         if (!mpy) {
-          this.progress(id, 'generate', 5, '没找到 MinerU 环境，改用 PyMuPDF 解析');
+          if (parser === 'mineru') this.progress(id, 'generate', 5, '没找到 MinerU 环境，改用 PyMuPDF 解析');
         } else {
           this.progress(id, 'generate', 4, 'MinerU 本地解析中（每页数秒，首次加载模型较慢）');
           try {
@@ -388,8 +407,25 @@ class Pipeline {
         await python.extract(this.pythonPath(), path.join(dir, 'paper.pdf'), dir);
         ex = readEx();
       }
+      // MinerU 结果交给 AI 校对：断段、页眉页脚、断词；能看图的工具再对照截图核对公式和表格
+      let proofInfo = null;
+      if (proof.wanted(ex) && this.set.get('aiProofread') !== false) {
+        try {
+          const r = await proof.proofread(this.ctx.ai, ex, dir, {
+            provider: opts.provider, title: p.title, redo: !!opts.reproof,
+            onProgress: (pct, msg) => this.progress(id, 'generate', 6 + Math.round(pct * 0.03), 'AI 校对解析结果：' + msg),
+          });
+          ex = r.ex;
+          proofInfo = r.pr.summary;
+          this.progress(id, 'generate', 9, 'AI 校对解析结果：' + proof.summaryText(proofInfo));
+        } catch (e) {
+          this.progress(id, 'generate', 9, 'AI 校对没做成（不影响翻译）：' + e.message.slice(0, 120));
+        }
+      } else {
+        ex = proof.loadExtract(dir);       // 关了校对：仍沿用以前做过的校对结果
+      }
       // 导入时只扫了首页：全文解析后补上图表数和封面（框架图优先）
-      const upd = { nPara: ex.meta.n_para ?? p.nPara, nFig: ex.meta.n_fig ?? p.nFig, nTable: ex.meta.n_table ?? p.nTable };
+      const upd = { ...(proofInfo ? { proofread: proofInfo } : {}), nPara: ex.meta.n_para ?? p.nPara, nFig: ex.meta.n_fig ?? p.nFig, nTable: ex.meta.n_table ?? p.nTable };
       if (ex.cover && (!p.cover || p.cover === 'front.jpg')) upd.cover = ex.cover;
       lib.update(id, upd);
       const units = translationUnits(ex, p);
@@ -468,7 +504,6 @@ class Pipeline {
       const html = build({
         dir, ex, tr,
         paper: { ...p, shortZh, engineName: isZh ? '中文原文（无需翻译）' : isAi && used.size ? `AI 流程（${[...used].join('、')}）` : ENGINE_NAMES[engine] },
-        courseInfo: this.set.get('courseInfo'),
       });
       // 旧文件删掉，写新文件
       if (p.html && fs.existsSync(path.join(dir, p.html))) fs.rmSync(path.join(dir, p.html));

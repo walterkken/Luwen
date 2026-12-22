@@ -40,6 +40,21 @@ function desktopClaudeCode() {
   return out;
 }
 
+// ChatGPT 桌面版（以及单独的 Codex 桌面版）自带一份 Codex CLI，但不放进 PATH：
+//   /Applications/ChatGPT.app/Contents/Resources/codex-cli/bin/codex
+// 用户没单独装 codex 时也能用上它（沿用 ChatGPT 桌面版里已经登录的账号）。
+function desktopCodex() {
+  if (process.platform !== 'darwin') return [];
+  const out = [];
+  for (const dir of ['/Applications', path.join(home, 'Applications')]) {
+    for (const app of ['ChatGPT.app', 'Codex.app']) {
+      const res = path.join(dir, app, 'Contents', 'Resources');
+      out.push(path.join(res, 'codex-cli', 'bin', 'codex'), path.join(res, 'codex'), path.join(res, 'bin', 'codex'));
+    }
+  }
+  return out;
+}
+
 // 把 system + user 合成一段（不支持单独 system 参数的 CLI 用）
 const joinPrompt = (system, prompt) => (system ? `【要求】\n${system}\n\n【任务】\n${prompt}` : prompt);
 
@@ -72,6 +87,7 @@ const TOOLS = [
     id: 'claude-code', name: 'Claude Code', vendor: 'Anthropic', kind: 'cli', loginArgs: ['auth', 'login'],
     bins: ['claude'], extraPaths: [path.join(home, '.claude', 'local', 'claude'), path.join(home, '.local', 'bin', 'claude')],
     fallbackPaths: desktopClaudeCode,   // PATH 里没有时，再找 Claude 桌面版自带的那份
+    bundledNote: '用的是 Claude 桌面版自带的 Claude Code。',
     login: '点“登录”会在终端里打开 Claude 账号登录（浏览器里点同意即可；桌面版 App 的登录不会共享给它，需要单独登录一次）',
     install: 'https://code.claude.com',
     note: '订阅账号下，非交互调用（claude -p）从“程序化用量”额度里扣，不占聊天额度；额度用完按 API 价计费（需开启 extra usage）。',
@@ -96,6 +112,10 @@ const TOOLS = [
   {
     id: 'codex', name: 'Codex CLI', vendor: 'OpenAI', kind: 'cli', loginArgs: ['login'],
     bins: ['codex'], extraPaths: [],
+    fallbackPaths: desktopCodex,        // PATH 里没有时，用 ChatGPT 桌面版自带的那份
+    bundledNote: '用的是 ChatGPT 桌面版自带的 Codex。',
+    // 本地查登录状态（不发请求、不耗额度）：没登录就直接跳过，不用等超时
+    statusArgs: ['login', 'status'], loggedInRe: /logged in/i, loggedOutRe: /not logged in|logged out/i,
     login: '点“登录”会在终端里打开 Codex 登录，用 ChatGPT 账号登录',
     install: 'https://developers.openai.com/codex/cli',
     note: 'codex exec 沿用 ChatGPT 登录，按你的 ChatGPT 套餐计入 Codex 用量。',
@@ -103,7 +123,11 @@ const TOOLS = [
     build: ({ system, prompt, model, tmp, images, web }) => {
       const outFile = path.join(tmp, 'codex-last-' + process.pid + '-' + Date.now() + '-' + Math.random().toString(36).slice(2) + '.txt');
       return {
-        args: ['exec', '--skip-git-repo-check', '--sandbox', 'read-only', '-o', outFile, ...(model ? ['-m', model] : []),
+        // --ephemeral 不留会话记录；--ignore-user-config / --ignore-rules 不加载你的 config.toml（MCP、插件等）和规则文件，
+        // 登录仍沿用 ~/.codex；推理强度调低：翻译、抽取这类任务够用，速度快、额度省（实测一次小请求 token 少一半以上）
+        args: ['exec', '--skip-git-repo-check', '--sandbox', 'read-only', '--ephemeral', '--ignore-user-config', '--ignore-rules',
+          '-c', `model_reasoning_effort="${web ? 'medium' : 'low'}"`,
+          '-o', outFile, ...(model ? ['-m', model] : []),
           ...(web ? ['-c', 'web_search="live"'] : []),
           ...(images || []).flatMap(f => ['-i', f]), '-'],
         stdin: joinPrompt(system, prompt),

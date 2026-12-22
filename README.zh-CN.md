@@ -135,7 +135,7 @@ npm start
 npm test        # 端到端测试：假 PDF + 假 AI 命令行
 ```
 
-- 可选：`bash scripts/setup-mineru.sh` 安装 MinerU 高精度版面解析（约 2 GB 模型）。
+- 可选：`bash scripts/setup-mineru.sh` 安装 MinerU 高精度版面解析（约 2 GB 模型）。装好后路文自动改用它解析全文，并让 AI 校对断开的段落、页眉页脚，能看图的 Claude Code / Codex 还会对照截图核对公式和表格（设置里可关）。
 - 模块说明见 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)，参与开发见 [CONTRIBUTING.md](CONTRIBUTING.md)。
 
 ## 许可

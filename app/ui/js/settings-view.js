@@ -82,11 +82,11 @@ export function renderSettings(view) {
   </section>
 
   <section><h3>生成的阅读页</h3>
-    <div class="field"><label>课程信息（显示在页面顶部）</label><input type="text" data-k="courseInfo" value="${esc(s.courseInfo)}"></div>
   </section>
 
   <section><h3>PDF 解析引擎</h3>
-    <div class="field"><select data-k="parser">${opt([['pymupdf', 'PyMuPDF 规则解析（快，公式和表格用截图）'], ['mineru', 'MinerU 本地模型解析（公式转 MathML、表格可翻译、图片按版面裁切）']], s.parser)}</select></div>
+    <div class="field"><select data-k="parser">${opt([['auto', '自动：装了 MinerU 就用它，没装用 PyMuPDF（推荐）'], ['pymupdf', 'PyMuPDF 规则解析（快，公式和表格用截图）'], ['mineru', 'MinerU 本地模型解析（公式转 MathML、表格可翻译、图片按版面裁切）']], s.parser)}</select></div>
+    <label class="check"><input type="checkbox" data-k="aiProofread" ${s.aiProofread !== false ? 'checked' : ''}> MinerU 解析后让 AI 校对：接上被换页切断的段落、去掉页眉页脚和断词；Claude Code / Codex 还会对照截图核对公式和表格</label>
     <div class="field"><label>MinerU 所在 Python（留空用 ~/.litreader/mineru-env）</label><input type="text" data-k="mineruPython" value="${esc(s.mineruPython)}" placeholder="~/.litreader/mineru-env/bin/python"></div>
     <div class="help">MinerU 解析失败时会自动退回 PyMuPDF。改了解析引擎后，对已有论文点“重新生成”并勾选“重新解析”才会生效。</div>
   </section>
@@ -140,7 +140,7 @@ function bindInputs(root) {
   root.querySelectorAll('[data-k]').forEach(inp => {
     inp.addEventListener('change', async () => {
       const v = inp.type === 'checkbox' ? inp.checked : inp.value.trim();
-      await api.updateSettings({ [inp.dataset.k]: v });
+      await api.updateSettings({ [inp.dataset.k]: v, ...(inp.dataset.k === 'parser' ? { parserChosen: true } : {}) });
       state.settings[inp.dataset.k] = v;
       toast('已保存');
       if (inp.dataset.k === 'theme') import('./reader.js').then(m => m.applyTheme());

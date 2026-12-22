@@ -1,7 +1,7 @@
 {
   "name": "luwen",
   "productName": "Luwen",
-  "version": "0.3.1",
+  "version": "0.4.0",
   "description": "路文 Luwen：AI 读论文——中英对照翻译、导师式批注、文献自动整理。Read research papers with your own AI: bilingual side-by-side translation, mentor-style annotations, auto-organized library.",
   "main": "app/main.js",
   "scripts": {

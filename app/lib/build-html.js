@@ -134,7 +134,7 @@ function dataUri(dir, file) {
 
 const bi = (en, zh) => `<span class="l-en">${en}</span><span class="l-zh">${zh}</span>`;
 
-function build({ dir, ex, tr, paper, courseInfo }) {
+function build({ dir, ex, tr, paper }) {
   ACRONYMS = new Set();
   for (const b of ex.blocks) if (b.type === 'para') for (const m of String(b.text).replace(/\$[^$]*\$/g, ' ').matchAll(/\b[A-Z][A-Z0-9]{1,7}s?\b/g)) ACRONYMS.add(m[0].replace(/s$/, ''));
   const raw = (k, fallback) => (tr[k] != null && tr[k] !== '' ? tr[k] : fallback);
@@ -248,7 +248,6 @@ ${css}
 ${authors ? `<span>${esc(authors)}</span>` : ''}
 ${journal}
 ${paper.doi ? `<span>doi:${esc(paper.doi)}</span>` : ''}
-${courseInfo && !/待填写/.test(courseInfo) ? `<span class="course">课程信息：<em>${esc(courseInfo)}</em></span>` : ''}
 </div>
 <div class="hint"><span>默认显示英文原文。点击任意一段，可在英文与中文之间切换；也可一键切换全文。</span><button class="langbtn" id="langAll" type="button">全部切换为中文</button></div>
 </div></div>
@@ -258,7 +257,7 @@ ${nav.join('\n')}
 <main><div class="wrap">
 ${body}
 <p class="foot-note">${ex.meta && ex.meta.parser === 'mineru'
-  ? `英文由 MinerU 本地模型从 PDF 识别，中文为${esc(paper.engineName || '机器')}翻译。公式由模型识别为 LaTeX 后转为 MathML，表格为识别结果（点表格可切换中英，“原文截图”可核对），图片按版面裁自原文。`
+  ? `英文由 MinerU 本地模型从 PDF 识别，中文为${esc(paper.engineName || '机器')}翻译。公式由模型识别为 LaTeX 后转为 MathML，表格为识别结果（点表格可切换中英，“原文截图”可核对），图片按版面裁自原文。${ex.meta.proofread ? 'AI 已对照原文截图校对过断段、页眉页脚、公式和表格。' : ''}`
   : `英文为原文转录（由 PDF 自动提取），中文为${esc(paper.engineName || '机器')}翻译。公式、表格和图片为原文截图，在两种语言下都显示。`}</p>
 </div></main>
 <script>${tpl('page.js')}</script></body>

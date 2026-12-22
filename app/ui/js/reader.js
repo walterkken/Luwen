@@ -6,6 +6,7 @@ import { esc, icon, popover, menu, debounce, toast } from './util.js';
 import { generate, generateMenu, engineLabel, aiActiveName } from './actions.js';
 import { initMarks } from './marks.js';
 import { initCopyTools } from './copytools.js';
+import { initPaperMap } from './papermap.js';
 import { STYLES, cite, citeKey } from './cite.js';
 
 let cur = { id: null, key: null, frame: null, toc: [] };
@@ -20,8 +21,6 @@ body{background:var(--app-bg)!important;color:var(--app-text)}
 .top .kicker,.hint,.secnav{display:none!important}
 .top h1{color:var(--app-text);font-family:"New York","Lora","Songti SC",Georgia,serif;font-size:clamp(26px,3.2vw,36px)!important;line-height:1.2!important;font-weight:600;margin-bottom:14px!important}
 .meta{color:var(--app-text2)!important;font-size:14px!important}
-.meta .course{color:var(--app-text2)!important}
-.meta .course em{border-color:var(--app-line)!important}
 main{padding-bottom:120px!important}
 .sec-h{border-bottom:1px solid var(--app-line)!important;margin-top:46px!important}
 .sec-n{background:transparent!important;color:var(--app-accent)!important;width:auto!important;height:auto!important;font-size:21px!important;padding-right:2px}
@@ -68,8 +67,8 @@ export function readerToolbar() {
   const m = state.readerMode;
   const ready = p.status === 'ready';
   return `
-    <button class="btn ghost lib-btn" id="rLib" title="回到文献库（⌘E，或抓住顶部横条往下拉）">${icon('down')}<span>文献库</span></button>
-    <h1 style="font-size:15px;max-width:calc(50% - 240px)">${esc(p.titleZh || p.title || '')}</h1>
+    <button class="btn lib-btn" id="rLib" title="回到文献库（⌘E 或 Esc，也可以抓住顶部横条往下拉）">${icon('back')}<span>返回文献库</span><kbd>⌘E</kbd></button>
+    <h1 style="font-size:15px;max-width:max(120px, calc(50% - 420px));overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(p.titleZh || p.title || '')}</h1>
     <span class="spacer"></span>
     ${ready ? `<div class="seg center" id="rSeg">
       ${p.lang === 'zh' ? `<button data-m="zh" class="${['zh', 'both', 'en'].includes(m) ? 'on' : ''}" title="中文论文：原文就是中文，不用翻译">原文</button>` : `<button data-m="zh" class="${m === 'zh' ? 'on' : ''}">中文</button>
@@ -257,6 +256,7 @@ function setupFrame(frame, p) {
   doc.addEventListener('keydown', (e) => onKey(e));
   initMarks(frame, p);   // 读者自己的划线和批语
   initCopyTools(frame, p);  // 公式复制 LaTeX、图片复制到剪贴板
+  initPaperMap(frame, p).catch(() => {});   // 题目和摘要之间的 AI 思维导图
 }
 
 function setupAnnotated(frame) {

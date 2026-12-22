@@ -77,6 +77,14 @@ function registerIpc() {
     try { return await job; } finally { emit('changed', snapshot()); }
   });
   handle('reparseFront', async (id) => pipeline.reparseFront(id));
+  handle('classifyPaper', async (id) => pipeline.classifyPaper(id));
+  // AI 思维导图（阅读页题目和摘要之间）：段落由阅读页从当前页面里取出来传过来，结果存 mindmap.json
+  handle('readPaperMap', (id) => { try { return JSON.parse(fs.readFileSync(path.join(library.paperDir(id), 'mindmap.json'), 'utf8')); } catch (_) { return null; } });
+  handle('buildPaperMap', async (id, paras, opts) => {
+    const m = await require('./lib/paper-map').buildPaperMap(ai, library.get(id), paras || [], opts || {});
+    fs.writeFileSync(path.join(library.paperDir(id), 'mindmap.json'), JSON.stringify(m, null, 1));
+    return m;
+  });
   handle('readHtml', (id, which) => {
     const p = library.get(id);
     if (which === 'front') return fs.readFileSync(path.join(library.paperDir(p), 'front.html'), 'utf8');
@@ -85,7 +93,7 @@ function registerIpc() {
     library.update(id, { lastRead: Date.now() });
     return fs.readFileSync(path.join(library.paperDir(p), p.html), 'utf8');
   });
-  handle('readExtract', (id) => JSON.parse(fs.readFileSync(path.join(library.paperDir(id), 'extract.json'), 'utf8')));
+  handle('readExtract', (id) => require('./lib/proofread').loadExtract(library.paperDir(id)));
   handle('openPdf', (id) => shell.openPath(path.join(library.paperDir(id), 'paper.pdf')));
   handle('openHtmlInBrowser', (id, which) => { const p = library.get(id); return shell.openPath(path.join(library.paperDir(p), which === 'annotated' ? p.annotated : p.html)); });
   handle('reveal', (id) => shell.showItemInFolder(path.join(library.paperDir(id), 'paper.pdf')));

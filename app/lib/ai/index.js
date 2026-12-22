@@ -49,7 +49,15 @@ class AiHub {
   // ------------------------------------------------------------ 探测
   async detect() {
     const st = await detect(this.settings.all());
-    st.tools.forEach(t => { if (this.tested[t.id]) t.test = this.tested[t.id]; });
+    st.tools.forEach(t => {
+      // 本地查到没登录（Codex login status）：直接标为不可用并给出“登录”按钮，不用等调用超时
+      if (t.loggedIn === false && !(this.tested[t.id] && this.tested[t.id].ok === false)) {
+        const tool = byId(t.id);
+        this.tested[t.id] = { ok: false, at: Date.now(), message: `${tool.name} 还没登录` + (tool.login ? '。' + tool.login : '') };
+      }
+      if (t.loggedIn === true && this.tested[t.id] && this.tested[t.id].ok === false && /还没登录/.test(this.tested[t.id].message)) delete this.tested[t.id];
+      if (this.tested[t.id]) t.test = this.tested[t.id];
+    });
     this.status = st;
     this.emit('ai', this.snapshot());
     return this.snapshot();
@@ -146,6 +154,11 @@ class AiHub {
       order = order.filter(id => byId(id).web);
       if (!order.length) throw new Error('需要联网搜索，但没检测到可用的 Claude Code 或 Codex');
     }
+    // 要看图的任务（公式、表格截图校对）只交给能收图片的工具
+    if (opts.vision) {
+      order = order.filter(id => byId(id).vision);
+      if (!order.length) throw new Error('需要看图，但没检测到可用的 Claude Code 或 Codex');
+    }
     if (!order.length) throw new Error('没检测到可用的 AI 工具。请安装并登录 Claude Code / Codex / Gemini CLI 之一，或在设置里填一个 API Key，或打开 Ollama。');
     const errors = [];
     for (const id of order.slice(0, opts.noFallback ? 1 : 3)) {
@@ -185,8 +198,11 @@ class AiHub {
 
   /** 真发一个很小的请求，确认登录有效 */
   async test(id) {
-    if (!this.status) await this.detect();
     const t = byId(id);
+    // 重新探测一次（用户可能刚在终端里登录完），清掉旧的失败记录再测
+    delete this.tested[id];
+    await this.detect();
+    if (this.tested[id] && this.tested[id].ok === false) { this.emit('ai', this.snapshot()); return this.tested[id]; }
     try {
       const r = await this.complete({ provider: id, noFallback: true, system: '只回复 JSON。', prompt: '把“暂态稳定”译成英文，回复 {"en":"..."}', json: true, timeoutMs: 120000 });
       const d = parseJson(r.text);
