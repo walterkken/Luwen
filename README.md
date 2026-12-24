@@ -43,7 +43,7 @@ Each project is a set of cards with the paper's most representative figure as th
 
 <img src="docs/images/nebula.jpg" alt="4. Literature nebula" width="860">
 
-Every paper is a star; related papers pull together into nebulae. Links come from citations, shared references, authors, tags and similar content. Bigger = more connected, brighter = read more often and for longer. Drag a star onto another nebula's name to re-file it, replay the library year by year, or export to Gephi (GEXF). Uses the same ForceAtlas2 layout and Louvain communities as Gephi, via the MIT-licensed [graphology](https://github.com/graphology/graphology).
+Every paper is a dot; related papers pull together into clusters. Links come from citations, shared references, authors, tags and similar content. Bigger = more connected, more vivid = read more often and for longer. Drag a paper onto another group's name to re-file it, replay the library year by year, or export to Gephi (GEXF). Uses the same ForceAtlas2 layout and Louvain communities as Gephi, via the MIT-licensed [graphology](https://github.com/graphology/graphology).
 
 ### 5. One-click citations
 

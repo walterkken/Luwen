@@ -4,11 +4,11 @@ import { UndirectedGraph, forceAtlas2, noverlap, louvain } from '../vendor/graph
 
 /** 关系种类。weight 决定布局里拉得多近；显示时可以逐类开关 */
 export const KINDS = {
-  cite: { label: '引用', color: '#ffcf70' },
-  couple: { label: '共同引用', color: '#7fb0ff' },
-  author: { label: '同作者', color: '#ff9ec4' },
-  tag: { label: '同标签/关键词', color: '#74d9bf' },
-  text: { label: '内容相近', color: '#a9a4e6' },
+  cite: { label: '引用' },
+  couple: { label: '共同引用' },
+  author: { label: '同作者' },
+  tag: { label: '同标签/关键词' },
+  text: { label: '内容相近' },
 };
 
 const MAX_TEXT_NEIGHBORS = 3;     // 内容相近只连最像的几篇，否则同一方向的论文会连成一团

@@ -43,7 +43,7 @@
 
 <img src="docs/images/nebula.jpg" alt="4. 文献星云图" width="860">
 
-每篇论文是一颗星，有关系的论文互相吸引，聚成星云。连线来自引用、共同引用、同作者、同标签和内容相近。星星越大，和其他论文的联系越多；越亮，看的次数和时间越多。把星星拖到另一团星云的名字上就能重新归类，还能按年份回放、导出到 Gephi（GEXF）。布局和社群算法与 Gephi 相同（ForceAtlas2、Louvain），用的是 MIT 许可的 [graphology](https://github.com/graphology/graphology)。
+每篇论文是一个圆点，有关系的论文互相吸引，聚成一团。连线来自引用、共同引用、同作者、同标签和内容相近。圆点越大，和其他论文的联系越多；颜色越鲜亮，看的次数和时间越多。把论文拖到另一组的名字上就能重新归类，还能按年份回放、导出到 Gephi（GEXF）。布局和社群算法与 Gephi 相同（ForceAtlas2、Louvain），用的是 MIT 许可的 [graphology](https://github.com/graphology/graphology)。
 
 ### 5. 一键引用
 

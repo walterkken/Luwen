@@ -338,37 +338,38 @@ body.focus .capsule { z-index: 40; }
 .ai-found { margin: 8px 0 12px; padding-left: 20px; line-height: 1.9; }
 
 /* =========================================================================
-   文献星云图（nebula.js）。画布永远是深空色，不跟随浅色/深色主题
+   文献星云图（nebula.js）。画布的颜色也取自 :root 的主题变量
    ========================================================================= */
-.nb { position: absolute; inset: 0; overflow: hidden; background: #0b1024; color: #e8ecfa; touch-action: none; color-scheme: dark;
-  --text: #f2f4fc; --text-2: #a9b2cc; --text-3: #7d86a3; --line: rgba(255,255,255,.16); --line-2: rgba(255,255,255,.1); --hover: rgba(255,255,255,.09);
-  --card: rgba(255,255,255,.08); --seg-on: rgba(255,255,255,.14); --glass: rgba(20, 26, 50, .82); }
+.nb { position: absolute; inset: 0; overflow: hidden; background: var(--bg); touch-action: none; }
 .nb canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 .nb.panning canvas, .nb.dragging canvas { cursor: grabbing !important; }
 .nb-groups { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
-.nb-group { position: absolute; left: 0; top: 0; pointer-events: auto; border: 1px solid transparent; background: transparent; border-radius: 14px; padding: 3px 10px; font: 600 14px/1.4 var(--ui); white-space: nowrap;
-  color: color-mix(in srgb, var(--c) 62%, #fff); text-shadow: 0 0 10px #060814, 0 0 4px #060814; cursor: pointer; }
-.nb-group span { margin-left: 6px; font-weight: 400; font-size: 12px; opacity: .75; font-variant-numeric: tabular-nums; }
-.nb-group:hover { background: color-mix(in srgb, var(--c) 22%, transparent); }
-.nb-group.dim { opacity: .5; }
-.nb.dragging .nb-group[data-drop] { border: 1px dashed color-mix(in srgb, var(--c) 70%, transparent); background: rgba(10,14,32,.7); }
-.nb.dragging .nb-group.drop-on { border-style: solid; background: color-mix(in srgb, var(--c) 45%, #0b1024); color: #fff; }
+.nb-group { position: absolute; left: 0; top: 0; pointer-events: auto; display: inline-flex; align-items: center; gap: 6px; border: 0; background: color-mix(in srgb, var(--bg) 78%, transparent); border-radius: 8px; padding: 4px 9px; font: 600 13px/1.4 var(--ui); white-space: nowrap; color: var(--text); }
+.nb-group i { width: 8px; height: 8px; border-radius: 50%; }
+.nb-group span { font-weight: 400; font-size: 12px; color: var(--text-2); font-variant-numeric: tabular-nums; }
+.nb-group:hover { background: var(--sel); }
+.nb-group.dim { opacity: .55; }
+.nb.dragging .nb-group[data-drop] { background: var(--card); box-shadow: var(--shadow); }
+.nb.dragging .nb-group.drop-on { background: var(--accent); color: var(--accent-ink); }
+.nb.dragging .nb-group.drop-on span { color: inherit; }
 #nbRefs[hidden] { display: none; }
-.nb-bar { position: absolute; left: 16px; right: 16px; bottom: 14px; display: flex; flex-wrap: wrap; gap: 8px; pointer-events: none; }
-.nb-box { pointer-events: auto; display: flex; align-items: center; gap: 2px; padding: 3px; border-radius: 10px; background: var(--glass); backdrop-filter: blur(14px); box-shadow: 0 0 0 .5px var(--line); font-size: 12px; color: var(--text-2); }
+.nb-box { position: absolute; bottom: 16px; display: flex; align-items: center; gap: 2px; padding: 3px; border-radius: 9px; background: var(--pop); backdrop-filter: blur(14px); box-shadow: var(--shadow); font-size: 12px; color: var(--text-2); }
 .nb-box[hidden] { display: none; }
-.nb-box button { border: 0; background: transparent; color: var(--text-2); height: 26px; min-width: 26px; padding: 0 8px; border-radius: 7px; font: 12px var(--ui); display: inline-flex; align-items: center; justify-content: center; gap: 6px; white-space: nowrap; }
+.nb-box button { border: 0; background: transparent; color: var(--text-2); height: 24px; min-width: 26px; padding: 0 8px; border-radius: 6px; font: 12px var(--ui); display: inline-flex; align-items: center; justify-content: center; }
 .nb-box button:hover { background: var(--hover); color: var(--text); }
-.nb-box svg { width: 15px; height: 15px; }
-.nb-zoom button { font-size: 15px; }
-.nb-kinds button:not(.on) { opacity: .45; }
-.nb-kinds i { width: 12px; height: 3px; border-radius: 2px; background: var(--c); }
-.nb-kinds i.ring { width: 9px; height: 9px; border-radius: 50%; background: none; border: 1.2px dashed var(--c); }
-.nb-kinds > span { padding: 0 8px; }
-.nb-time input { width: 120px; margin: 0 4px; accent-color: #7fb0ff; }
-.nb-time span { min-width: 68px; padding-right: 6px; font-variant-numeric: tabular-nums; }
-.nb-key { position: absolute; left: 18px; top: 14px; line-height: 1.7; pointer-events: none; font-size: 12px; color: var(--text-3); text-shadow: 0 0 4px #060814; }
-.nb-detail { position: absolute; right: 16px; top: 16px; width: 340px; max-height: calc(100% - 76px); overflow: auto; background: var(--glass); backdrop-filter: blur(20px) saturate(1.4); border-radius: 14px; box-shadow: 0 0 0 .5px var(--line), 0 12px 36px rgba(0,0,0,.4); padding: 16px 18px; color: var(--text); user-select: text; }
+.nb-box svg { width: 14px; height: 14px; }
+.nb-zoom { left: 16px; }
+.nb-zoom button { font-size: 15px; padding: 0 5px; }
+.nb-time { right: 16px; }
+.nb-time input { width: 120px; margin: 0 4px; accent-color: var(--accent); }
+.nb-time span { min-width: 66px; padding-right: 6px; font-variant-numeric: tabular-nums; }
+.nb-pop h5:not(:first-child) { margin-top: 16px; }
+.nb-pop p { margin: 0 0 14px; font-size: 12.5px; line-height: 1.7; color: var(--text-2); }
+.nb-opt { display: flex; align-items: center; gap: 8px; padding: 4px 0; font-size: 13.5px; }
+.nb-opt input { margin: 0; accent-color: var(--accent); }
+.nb-opt span { flex: 1; }
+.nb-opt small { font-size: 12px; color: var(--text-2); font-variant-numeric: tabular-nums; }
+.nb-detail { position: absolute; right: 16px; top: 16px; width: 340px; max-height: calc(100% - 76px); overflow: auto; background: var(--pop); backdrop-filter: blur(20px) saturate(1.5); border-radius: 14px; box-shadow: 0 0 0 .5px rgba(0,0,0,.1), 0 12px 36px rgba(0,0,0,.16); padding: 16px 18px; user-select: text; }
 .nb-detail .x { position: absolute; right: 8px; top: 8px; }
 .nb-detail h4 { margin: 0 26px 6px 0; font-size: 15px; line-height: 1.35; }
 .nb-detail h5 { margin: 16px 0 4px; font-size: 12px; font-weight: 600; color: var(--text-2); }
