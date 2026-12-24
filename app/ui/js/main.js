@@ -8,7 +8,8 @@ import { readerToolbar, bindReaderToolbar, renderReader, patchGenProgress, apply
 import { settingsToolbar, renderSettings } from './settings-view.js';
 import { importPaths, openReader, paperMenu } from './actions.js';
 import { initSheet, setReading, updatePeek } from './sheet.js';
-import { mapToolbar, bindMapToolbar, renderMap } from './mindmap.js';
+import { mapToolbar, bindMapToolbar, renderMap } from './nebula.js';
+import { initReadingLog } from './reading-log.js';
 import { renderAiChip, maybeOnboardAi } from './ai-ui.js';
 import { paper } from './store.js';
 // 拖 PDF 到侧栏：课题上 = 直接放进这个课题；领域上 = 在这个领域里自动归类；“其他”上 = 不归类
@@ -46,7 +47,7 @@ function renderLibrary() {
       if (key !== lastViewKey) renderSettings(view);
     } else if (r.view === 'map') {
       tb.innerHTML = mapToolbar(); bindMapToolbar(tb);
-      renderMap(view, key !== lastViewKey);
+      renderMap(view);
     } else {
       tb.innerHTML = toolbarForList(); bindListToolbar(tb);
       const scroll = key === lastViewKey ? view.scrollTop : 0;
@@ -170,6 +171,7 @@ async function boot() {
     canOpen: () => !!(state.readerId && paper(state.readerId)),
   });
   window.__toggleMode = toggleMode;   // reader.js 的按钮和 iframe 里的快捷键用
+  initReadingLog();
   subscribe(renderAll);
 
   api.on('toggle-sidebar', () => { if (Date.now() - lastKeyToggle > 300) toggleSidebar(); });

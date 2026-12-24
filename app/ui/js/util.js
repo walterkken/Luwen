@@ -18,7 +18,7 @@ export const ICONS = {
   doc: P('<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/>'),
   more: P('<circle cx="5" cy="12" r="1.2" fill="currentColor"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/><circle cx="19" cy="12" r="1.2" fill="currentColor"/>'),
   down: P('<path d="m6 9 6 6 6-6"/>'),
-  map: P('<circle cx="5.5" cy="12" r="2.2"/><circle cx="18.5" cy="5.5" r="2.2"/><circle cx="18.5" cy="12" r="2.2"/><circle cx="18.5" cy="18.5" r="2.2"/><path d="M7.7 12h8.6M7.4 10.9C10 7 13 5.5 16.3 5.5M7.4 13.1C10 17 13 18.5 16.3 18.5"/>'),
+  nebula: P('<circle cx="12" cy="12" r="2.4"/><circle cx="5" cy="7" r="1.4"/><circle cx="18.5" cy="5.5" r="1.6"/><circle cx="19" cy="16.5" r="1.3"/><circle cx="7" cy="18.5" r="1.7"/><path d="m6.2 7.9 3.8 2.6M13.8 10.3l3.5-3.6M14.2 13l3.6 2.8M10.6 13.9l-2.6 3.3"/>'),
   spark: P('<path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M6 18l2.5-2.5M15.5 8.5 18 6"/>'),
   x: P('<path d="M6 6l12 12M18 6 6 18"/>'),
   sun: P('<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>'),

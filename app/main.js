@@ -1,5 +1,5 @@
 // Electron 主进程：窗口、本地文件协议、IPC。业务逻辑都在 lib/ 里。
-const { app, BrowserWindow, ipcMain, dialog, shell, protocol, net, Menu, nativeTheme, clipboard, nativeImage } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, shell, protocol, net, Menu, nativeTheme, clipboard, nativeImage, powerMonitor } = require('electron');
 // 改名“路文 Luwen”后仍沿用原来的 LitReader 数据目录：老用户的设置、文献库位置、AI 设置都不丢
 app.setPath('userData', require('path').join(app.getPath('appData'), 'LitReader'));
 const path = require('path');
@@ -10,6 +10,7 @@ const { Settings } = require('./lib/settings');
 const { Library } = require('./lib/library');
 const { Pipeline } = require('./lib/pipeline');
 const python = require('./lib/python');
+const refs = require('./lib/refs');
 const { AiHub } = require('./lib/ai');
 
 // lit://lib/<论文文件夹>/<文件>  → 文献库里的文件（封面图、PDF 等）
@@ -154,6 +155,10 @@ function registerIpc() {
     fs.writeFileSync(r.filePath, String(text || ''));
     return r.filePath;
   });
+  handle('logReading', (id, r) => { library.addReading(id, r || {}); return true; });
+  handle('idleSeconds', () => powerMonitor.getSystemIdleTime());
+  handle('readRefs', () => refs.readAll(library));
+  handle('fetchRefs', () => refs.fetchMissing(library, (i, n) => emit('refs', { done: i, total: n })));
   handle('readMarks', (id) => library.readMarks(id));
   handle('saveMarks', (id, m) => library.saveMarks(id, m));
   handle('setPaperTags', (id, tags) => { library.setPaperTags(id, tags); emit('changed', snapshot()); return true; });

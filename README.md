@@ -39,11 +39,11 @@ Import reads only the first page, so it takes seconds: title, authors, affiliati
 
 Each project is a set of cards with the paper's most representative figure as the cover. Click to flip for the abstract, double-click to read.
 
-### 4. Mind map
+### 4. Literature nebula
 
-<img src="docs/images/mindmap.jpg" alt="4. Mind map" width="860">
+<img src="docs/images/nebula.jpg" alt="4. Literature nebula" width="860">
 
-The whole library as one map: areas → projects → papers. Drag a paper to another branch to re-file it.
+Every paper is a dot; related papers pull together into clusters. Links come from citations, shared references, authors, tags and similar content. Bigger = more connected, more vivid = read more often and for longer. Drag a paper onto another group's name to re-file it, replay the library year by year, or export to Gephi (GEXF). Uses the same ForceAtlas2 layout and Louvain communities as Gephi, via the MIT-licensed [graphology](https://github.com/graphology/graphology).
 
 ### 5. One-click citations
 
@@ -106,7 +106,7 @@ The PDF engine is bundled — no Python needed.
 
 | | Luwen | Zotero + translate plugin | Web translators |
 |---|---|---|---|
-| Library: areas, projects, tags, mind map | ✅ | ✅ collections & tags | ❌ |
+| Library: areas, projects, tags, literature nebula | ✅ | ✅ collections & tags | ❌ |
 | AI fills in metadata and files new PDFs | ✅ | ⚠️ needs DOI/identifiers | ❌ |
 | Paragraph-by-paragraph side-by-side translation | ✅ | ⚠️ selection or sidebar | ✅ |
 | AI annotations of the argument | ✅ | ❌ | ❌ |
