@@ -8,7 +8,7 @@ import { readerToolbar, bindReaderToolbar, renderReader, patchGenProgress, apply
 import { settingsToolbar, renderSettings } from './settings-view.js';
 import { importPaths, openReader, paperMenu } from './actions.js';
 import { initSheet, setReading, updatePeek } from './sheet.js';
-import { mapToolbar, bindMapToolbar, renderMap } from './mindmap.js';
+import { cleanupNetwork, mapToolbar, bindMapToolbar, renderMap } from './mindmap.js';
 import { renderAiChip, maybeOnboardAi } from './ai-ui.js';
 import { paper } from './store.js';
 // 拖 PDF 到侧栏：课题上 = 直接放进这个课题；领域上 = 在这个领域里自动归类；“其他”上 = 不归类
@@ -41,6 +41,7 @@ function renderLibrary() {
   const saved = state.route;
   state.route = r;                  // 列表视图都按 state.route 取数据
   try {
+    if (r.view !== 'map') cleanupNetwork();
     if (r.view === 'settings') {
       tb.innerHTML = settingsToolbar();
       if (key !== lastViewKey) renderSettings(view);

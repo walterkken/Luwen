@@ -1,4 +1,4 @@
-// 侧边栏（一栏，像访达侧栏）：文献（全部 / 最近阅读 / 脉络图）、可折叠的“领域 ▸ 课题”树、其他（未归类）、标签。
+// 侧边栏（一栏，像访达侧栏）：文献（全部 / 最近阅读 / 文献关系网络图）、可折叠的“领域 ▸ 课题”树、其他（未归类）、标签。
 // 点领域看这个领域的全部论文，点 ▸ 收起/展开课题。可把文献拖到课题上，把课题拖到领域上。
 import { api } from './api.js';
 import { state, go, project, area } from './store.js';
@@ -34,7 +34,7 @@ export function renderSidebar() {
   let h = `<div class="sb-group">文献</div>`;
   h += item({ ico: 'list', name: '全部文献', count: P.length, on: cur.view === 'all', attrs: 'data-go="all"' });
   h += item({ ico: 'clock', name: '最近阅读', count: P.filter(p => p.lastRead).length, on: cur.view === 'recent', attrs: 'data-go="recent"' });
-  h += item({ ico: 'map', name: '脉络图', on: cur.view === 'map' && !cur.id, attrs: 'data-go="map"' });
+  h += item({ ico: 'map', name: '文献关系网络图', on: cur.view === 'map' && !cur.id, attrs: 'data-go="map"' });
 
   h += `<div class="sb-group">领域 · 课题<button title="新建领域" data-act="newarea">＋</button></div>`;
   for (const a of areas()) {
@@ -76,7 +76,7 @@ function onClick(e) {
   if (act === 'newproj') return newProject(b.dataset.area);
   if (act === 'newarea') return (async () => { const n = await prompt('新领域名称', '', '例如：电力系统、机器学习'); if (n) { const a = await api.addArea(n); if (a && a.id) go({ view: 'area', id: a.id }); } })();
   let v = b.dataset.go;
-  // 课题记住上次用的是卡片还是脉络图
+  // 课题记住上次用的是卡片还是文献关系网络图
   if (v === 'project' && localStorage.getItem('projectView') === 'map') v = 'map';
   go({ view: v, id: b.dataset.id || null });
 }

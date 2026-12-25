@@ -17,7 +17,7 @@ export function toolbarForList() {
   return `<h1>${esc(title)}</h1><span class="sub">${list.length} 篇</span><span class="spacer"></span>
     <span class="hint">${hint}</span>
     ${r.view !== 'recent' ? `<select class="sortsel" id="sortSel">${Object.entries(SORTS).map(([k, v]) => `<option value="${k}" ${state.sort === k ? 'selected' : ''}>${v}</option>`).join('')}</select>` : ''}
-    ${r.view === 'project' ? `<button class="btn" id="btnMap" title="用脉络图（思维导图）查看这个项目">${icon('map')} 脉络</button>` : ''}
+    ${r.view === 'project' ? `<button class="btn" id="btnMap" title="用文献关系网络图查看这个课题">${icon('map')} 文献关系网络图</button>` : ''}
     <button class="btn primary" id="btnImport">${icon('plus')} 导入 PDF</button>`;
 }
 
